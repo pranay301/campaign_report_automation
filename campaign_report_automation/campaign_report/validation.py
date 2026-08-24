@@ -65,9 +65,14 @@ def validate_campaign_inputs(
         == "livestream"
         for promotion in promotions
     )
+    if not is_livestream:
+        if campaign.get("localCurrencyBudget") is None:
+            raise ValidationError(
+                "Campaign is missing the campaigns.localCurrencyBudget field."
+            )
+        if to_float(campaign.get("localCurrencyBudget")) < 0:
+            raise ValidationError("Campaign localCurrencyBudget cannot be negative.")
     if campaign.get("isBoostingOpted") is True and is_single_or_legacy and not is_livestream:
-        if campaign.get("budget") is None:
-            raise ValidationError("Boosted campaign is missing the campaigns.budget field.")
         if not campaign.get("currencyCode"):
             raise ValidationError("Boosted campaign is missing the campaigns.currencyCode field.")
         boosting_details = campaign.get("boostingDetails")
@@ -75,7 +80,7 @@ def validate_campaign_inputs(
             raise ValidationError(
                 "Boosted campaign is missing boostingDetails.localCurrencyBudget."
             )
-        total_budget = to_float(campaign.get("budget"))
+        total_budget = to_float(campaign.get("localCurrencyBudget"))
         boosting_budget = to_float(boosting_details.get("localCurrencyBudget"))
         if total_budget < 0 or boosting_budget < 0:
             raise ValidationError("Boosted campaign budgets cannot be negative.")

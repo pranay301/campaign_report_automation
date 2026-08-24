@@ -6,6 +6,7 @@
       "name": "TOTO Mid-Year Sale 2026",
       "goal": {"type": "Awareness"},
       "campaignAtisfyFee": 0,
+      "localCurrencyBudget": 5000,
       "currencyCode": "SGD",
       "currencyConversionRate": 1,
       "startDate": "2026-06-01",

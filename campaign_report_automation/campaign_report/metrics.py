@@ -55,8 +55,13 @@ def build_report_data(
     campaign_fee = to_float(campaign.get("campaignAtisfyFee", 0))
     conversion_rate = to_float(campaign.get("currencyConversionRate", 1), 1)
     currency = str(campaign.get("currencyCode") or "SGD").upper()
-    campaign_budget = to_float(campaign.get("budget"), 0.0)
-    is_boosting_opted = campaign.get("isBoostingOpted") is True
+    campaign_type = classify_campaign_type(campaign, promotions)
+    is_livestream_campaign = campaign_type == "TikTok Livestream"
+    campaign_budget = to_float(
+        campaign.get("budget") if is_livestream_campaign else campaign.get("localCurrencyBudget"),
+        0.0,
+    )
+    is_boosting_opted = campaign_type == "Organic Campaign"
     boosting_budget = (
         to_float((campaign.get("boostingDetails") or {}).get("localCurrencyBudget"), 0.0)
         if is_boosting_opted
@@ -68,8 +73,6 @@ def build_report_data(
         for promo in promotions
         if _normalize_promotion_type(promo.get("type"))
     }
-    campaign_type = classify_campaign_type(campaign, promotions)
-    is_livestream_campaign = campaign_type == "TikTok Livestream"
     is_cross_post_sub_campaign = campaign_type == "Cross-Posted & Sub post Campaign"
     livestream_promotion_count = sum(
         1
@@ -89,17 +92,41 @@ def build_report_data(
     post_type_spend: dict[str, float] = defaultdict(float)
     post_type_platforms: dict[str, set[str]] = defaultdict(set)
     post_type_formats: dict[str, set[str]] = defaultdict(set)
+    promotion_spend: dict[Any, float] = {}
+    for promo in promotions:
+        is_tiktok_livestream_promotion = (
+            str(promo.get("promoPlatform", "")).lower() == "tiktok"
+            and str(promo.get("promoFormat", "")).lower() == "livestream"
+        )
+        if is_livestream_campaign and is_tiktok_livestream_promotion:
+            campaign_spend = campaign_budget / conversion_rate if conversion_rate else campaign_budget
+            spend = campaign_spend / livestream_promotion_count if livestream_promotion_count else 0
+        else:
+            spend = spend_from_earnings(
+                to_float(promo.get("earnings")), campaign_fee, conversion_rate
+            )
+        promotion_spend[promo["_id"]] = spend
+
+    calculated_spend = sum(promotion_spend.values())
+    reconciliation_target = organic_budget if is_boosting_opted else campaign_budget
+    if (
+        not is_livestream_campaign
+        and promotions
+        and calculated_spend < reconciliation_target - 0.01
+    ):
+        additional_spend = (reconciliation_target - calculated_spend) / len(promotions)
+        promotion_spend = {
+            promotion_id: spend + additional_spend
+            for promotion_id, spend in promotion_spend.items()
+        }
+
     total_spend = 0.0
 
     for promo in promotions:
         platform = display_platform_name(promo.get("promoPlatform"))
         promo_format = display_breakdown_format_name(promo.get("promoFormat"))
         post_type = _normalize_promotion_type(promo.get("type"))
-        if is_livestream_campaign and platform.lower() == "tiktok" and promo_format.lower() == "livestream":
-            campaign_spend = campaign_budget / conversion_rate if conversion_rate else campaign_budget
-            spend = campaign_spend / livestream_promotion_count if livestream_promotion_count else 0
-        else:
-            spend = spend_from_earnings(to_float(promo.get("earnings")), campaign_fee, conversion_rate)
+        spend = promotion_spend[promo["_id"]]
         total_spend += spend
         unique_influencers.add(promo.get("influencerId"))
         platforms.add(platform)
@@ -284,7 +311,7 @@ def build_report_data(
         "Name": campaign.get("name", ""),
         "Goal": campaign.get("goal", {}).get("type", ""),
         "Platform": overview_platform,
-        "Total Budget": campaign_budget if is_boosting_opted else total_spend,
+        "Total Budget": campaign_budget,
         "Organic Budget": organic_budget if is_boosting_opted else None,
         "Boosting Budget": boosting_budget if is_boosting_opted else None,
         "Is Boosting Opted": is_boosting_opted,
@@ -413,6 +440,9 @@ def build_report_data(
             "rawTotalReach": total_views,
             "rawTotalEngagement": total_engagement,
             "promotionTypes": sorted(promotion_types),
+            "calculatedSpendBeforeReconciliation": calculated_spend,
+            "spendReconciliationTarget": reconciliation_target,
+            "spendReconciliationDifference": total_spend - reconciliation_target,
         },
     }
 

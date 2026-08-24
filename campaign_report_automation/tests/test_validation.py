@@ -46,11 +46,18 @@ class ValidationTest(unittest.TestCase):
     def test_boosting_budget_cannot_exceed_total_budget(self) -> None:
         source = FixtureDataSource(self.fixture_path)
         campaign = source.data["campaigns"][0]
-        campaign["budget"] = 1000
+        campaign["localCurrencyBudget"] = 1000
         campaign["isBoostingOpted"] = True
         campaign["boostingDetails"] = {"localCurrencyBudget": 1200}
 
         with self.assertRaisesRegex(ValidationError, "cannot exceed"):
+            build_report_data(source, "BBAG08", self.config)
+
+    def test_non_livestream_campaign_requires_local_currency_budget(self) -> None:
+        source = FixtureDataSource(self.fixture_path)
+        del source.data["campaigns"][0]["localCurrencyBudget"]
+
+        with self.assertRaisesRegex(ValidationError, "campaigns.localCurrencyBudget"):
             build_report_data(source, "BBAG08", self.config)
 
 

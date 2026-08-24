@@ -8,7 +8,7 @@ Reference inspected: `/Users/pratyushsinha/Documents/notebook/(BBAG08)-TOTO Mid-
 |---|---|---|
 | Campaign title | Static label | `Campaign Report` |
 | Summary callout | Campaign performance + top platform/format | Deterministic text from total reach, average ERR, CPR, and highest-reach platform/format |
-| Campaign Overview | `campaigns`, eligible `promotions` | Goal from `campaigns.goal.type`; platforms/formats from eligible promotions; budget from calculated spend; unique influencers from distinct `influencerId`; content count from eligible promotions |
+| Campaign Overview | `campaigns`, eligible `promotions` | Goal from `campaigns.goal.type`; platforms/formats from eligible promotions; total budget from `campaigns.localCurrencyBudget` for non-livestream campaigns; unique influencers from distinct `influencerId`; content count from eligible promotions |
 | Performance Metrics tiles | Latest `promotional_stats`, eligible `promotions` | Total reach = sum latest `views`; total engagement = sum latest `engagement`; ERR/ERF = average of supplied post-level rates; CPR = spend / reach; CPE = spend / engagement |
 | Platform Performance Breakdown | Eligible promotions grouped by `promoPlatform` + `promoFormat` | Same calculations as campaign metrics, grouped by platform and format |
 | Why campaign performed well | Promotion `jobTitle`/content descriptions | Deterministic keyword rules in `campaign_report/narratives.py`; no LLM calls |
@@ -27,6 +27,8 @@ The notebook and sample use average post-level engagement-rate fields for ERR an
 Spend uses the notebook formula:
 
 `spend = earnings / (1 - campaignAtisfyFee) / currencyConversionRate`
+
+For non-livestream campaigns, calculated promotion spend below the applicable budget is reconciled by distributing the difference equally across eligible promotions. The target is `campaigns.localCurrencyBudget` for standard/cross-post/sub-post campaigns and the organic budget for boosted campaigns. Spend above the target is not reduced.
 
 ## Elements Not Automated
 

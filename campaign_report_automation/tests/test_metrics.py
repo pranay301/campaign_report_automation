@@ -163,7 +163,7 @@ class MetricsTest(unittest.TestCase):
 
     def test_boosted_campaign_budget_split(self) -> None:
         campaign = self.source.data["campaigns"][0]
-        campaign["budget"] = 12000
+        campaign["localCurrencyBudget"] = 12000
         campaign["isBoostingOpted"] = True
         campaign["boostingDetails"] = {"localCurrencyBudget": 3500}
         for promotion in self.source.data["promotions"]:
@@ -177,6 +177,44 @@ class MetricsTest(unittest.TestCase):
         self.assertEqual(overview["Organic Budget"], 8500)
         self.assertEqual(overview["Boosting Budget"], 3500)
         self.assertEqual(overview["Currency"], "SGD")
+        self.assertAlmostEqual(data["Campaign Performance"]["Amount Spent"], 8500)
+
+    def test_standard_campaign_distributes_unallocated_budget_equally(self) -> None:
+        campaign = self.source.data["campaigns"][0]
+        campaign["localCurrencyBudget"] = 6000
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+
+        self.assertEqual(data["Campaign Overview"]["Total Budget"], 6000)
+        self.assertAlmostEqual(data["Campaign Performance"]["Amount Spent"], 6000)
+        self.assertAlmostEqual(
+            sum(
+                metrics["Budget"]
+                for platform in data["Format-wise Performance"].values()
+                for metrics in platform.values()
+            ),
+            6000,
+        )
+        self.assertAlmostEqual(
+            data["Format-wise Performance"]["Instagram"]["Reels"]["Budget"],
+            5750,
+        )
+        self.assertAlmostEqual(
+            data["Format-wise Performance"]["TikTok"]["Videos"]["Budget"],
+            250,
+        )
+
+    def test_calculated_spend_above_budget_is_not_reduced(self) -> None:
+        campaign = self.source.data["campaigns"][0]
+        campaign["localCurrencyBudget"] = 4000
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+
+        self.assertEqual(data["Campaign Overview"]["Total Budget"], 4000)
+        self.assertAlmostEqual(data["Campaign Performance"]["Amount Spent"], 5000)
+        self.assertAlmostEqual(
+            data["Source Checks"]["spendReconciliationDifference"], 1000
+        )
 
     def test_single_non_boosted_campaign_is_standard(self) -> None:
         campaign = self.source.data["campaigns"][0]

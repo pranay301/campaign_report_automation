@@ -124,7 +124,7 @@ class ReportGenerationTest(unittest.TestCase):
         config = load_config(ROOT / "config" / "report_config.json")
         source = FixtureDataSource(ROOT / "data" / "sample_campaign_fixture.json")
         campaign = source.data["campaigns"][0]
-        campaign["budget"] = 12000
+        campaign["localCurrencyBudget"] = 12000
         campaign["isBoostingOpted"] = True
         campaign["boostingDetails"] = {"localCurrencyBudget": 3500}
         for promotion in source.data["promotions"]:
