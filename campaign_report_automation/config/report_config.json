@@ -1,0 +1,34 @@
+{
+  "promotion_statuses": [
+    "Contested",
+    "Partnership Success",
+    "Payment Success",
+    "Pending Resubmission",
+    "Success Review"
+  ],
+  "supported_platforms": ["Instagram", "TikTok", "YouTube", "Facebook", "Twitch"],
+  "supported_formats": ["Video", "Reel", "Image", "Carousel", "Livestream", "Story", "Checkin", "Short"],
+  "benchmarks": {
+    "err": [3.0, 8.0],
+    "erf": [0.5, 1.5],
+    "cpe": [1.5, 2.0],
+    "cpr": [0.2, 0.3]
+  },
+  "livestream_benchmarks": {
+    "err": [20.0, 40.0],
+    "erf": [15.0, 30.0],
+    "cpe": [0.03, 0.09],
+    "cpr": [0.2, 0.3]
+  },
+  "thresholds": {
+    "high_reach": 10000,
+    "efficient_cpe": 3.5,
+    "strong_err": 8.0
+  },
+  "next_campaign": {
+    "budget_min": 10000,
+    "budget_max": 15000,
+    "reach_multiplier": [7, 9],
+    "engagement_multiplier": [6, 9]
+  }
+}

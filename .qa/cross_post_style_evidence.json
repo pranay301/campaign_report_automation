@@ -1,0 +1,170 @@
+{
+  "input": "C:\\Users\\Atisfy Labs\\Downloads\\(SPBI33)-Reali TEA - Pertamina.docx",
+  "fonts_by_char_count": {
+    "Poppins": 8911
+  },
+  "direct_run_formatting_runs": 297,
+  "direct_paragraph_formatting_paragraphs": 238,
+  "heading_like_paragraphs_not_heading_style": [
+    {
+      "para_index": 3,
+      "text": "Goal: Awareness",
+      "style": "normal"
+    },
+    {
+      "para_index": 4,
+      "text": "Platform: Instagram(Cross-Post) & TikTok(Sub-Post)",
+      "style": "normal"
+    },
+    {
+      "para_index": 5,
+      "text": "Total Budget: USD 1K",
+      "style": "normal"
+    },
+    {
+      "para_index": 6,
+      "text": "Formats: Reels & Videos",
+      "style": "normal"
+    },
+    {
+      "para_index": 7,
+      "text": "Unique Influencers Activated: 8",
+      "style": "normal"
+    },
+    {
+      "para_index": 8,
+      "text": "Pieces of Content Submitted: 16 ( 8:Cross-Post, 8:Sub-Post)",
+      "style": "normal"
+    },
+    {
+      "para_index": 16,
+      "text": "2. Relatable Everyday Experiences",
+      "style": "normal"
+    },
+    {
+      "para_index": 19,
+      "text": "3. Educational Yet Engaging Content",
+      "style": "normal"
+    },
+    {
+      "para_index": 21,
+      "text": "4. Strong Local Relevance",
+      "style": "normal"
+    },
+    {
+      "para_index": 23,
+      "text": "5. Subtle Awareness and Behavioral Messaging",
+      "style": "normal"
+    },
+    {
+      "para_index": 25,
+      "text": "6. Community Engagement Through Conversation Starters",
+      "style": "normal"
+    },
+    {
+      "para_index": 36,
+      "text": "URL: Link to social media post",
+      "style": "normal"
+    },
+    {
+      "para_index": 37,
+      "text": "Fw:  Followers",
+      "style": "normal"
+    },
+    {
+      "para_index": 38,
+      "text": "Reach: Total Views",
+      "style": "normal"
+    },
+    {
+      "para_index": 39,
+      "text": "Eng: Total Engagement",
+      "style": "normal"
+    },
+    {
+      "para_index": 40,
+      "text": "ERR(%):  Engagement Rate By Reach",
+      "style": "normal"
+    },
+    {
+      "para_index": 41,
+      "text": "ERF(%):  Engagement Rate By Followers",
+      "style": "normal"
+    },
+    {
+      "para_index": 48,
+      "text": "1. Storytelling Drove Engagement",
+      "style": "normal"
+    },
+    {
+      "para_index": 50,
+      "text": "2. TikTok Delivered Most of the Reach",
+      "style": "normal"
+    },
+    {
+      "para_index": 52,
+      "text": "3. Educational Content Resonated",
+      "style": "normal"
+    }
+  ],
+  "examples": {
+    "direct_paragraph_formatting": [
+      {
+        "para_index": 1,
+        "text": "Campaign Report        \t",
+        "style": "Heading 3"
+      },
+      {
+        "para_index": 2,
+        "text": "Summary: \nCampaign Overview:",
+        "style": "Heading 3"
+      },
+      {
+        "para_index": 3,
+        "text": "Goal: Awareness",
+        "style": "normal"
+      },
+      {
+        "para_index": 4,
+        "text": "Platform: Instagram(Cross-Post) & TikTok(Sub-Post)",
+        "style": "normal"
+      },
+      {
+        "para_index": 5,
+        "text": "Total Budget: USD 1K",
+        "style": "normal"
+      }
+    ],
+    "direct_run_formatting": [
+      {
+        "para_index": 1,
+        "run_text": "Campaign Report        \t",
+        "style": "Heading 3"
+      },
+      {
+        "para_index": 2,
+        "run_text": "Summary: ",
+        "style": "Heading 3"
+      },
+      {
+        "para_index": 2,
+        "run_text": "\n",
+        "style": "Heading 3"
+      },
+      {
+        "para_index": 2,
+        "run_text": "Campaign Overview:",
+        "style": "Heading 3"
+      },
+      {
+        "para_index": 3,
+        "run_text": "Goal",
+        "style": "normal"
+      }
+    ]
+  },
+  "notes": [
+    "Direct formatting is not always wrong, but it often causes inconsistent output when templates change.",
+    "Heading-like paragraphs not using Heading styles can break TOC and accessibility."
+  ]
+}

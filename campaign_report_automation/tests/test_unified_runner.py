@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+import unittest
+from datetime import date
+from pathlib import Path
+from unittest.mock import patch
+
+from campaign_report.config import load_config
+from campaign_report.data_sources import FixtureDataSource, MergedDataSource
+from campaign_report.metrics import build_report_data
+from generate_report import (
+    DEFAULT_REPORTS_DIR,
+    build_report_filename,
+    ask_out_of_platform_promotions,
+    confirm_livestream_sheet,
+    detect_report_type,
+)
+from generate_livestream_report import LivestreamExcelSource
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class UnifiedRunnerTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.config = load_config(ROOT / "config" / "report_config.json")
+        self.source = FixtureDataSource(ROOT / "data" / "sample_campaign_fixture.json")
+        self.campaign = self.source.data["campaigns"][0]
+
+    def test_detects_standard_single_campaign(self) -> None:
+        self.campaign["isBoostingOpted"] = False
+        for promotion in self.source.data["promotions"]:
+            promotion["type"] = "single"
+
+        self.assertEqual(
+            detect_report_type(self.source, self.campaign, self.config),
+            "Standard",
+        )
+
+    def test_report_filename_uses_type_campaign_name_and_generated_date(self) -> None:
+        self.assertEqual(
+            build_report_filename(
+                "Organic Campaign",
+                "TOTO Mid-Year Sale 2026",
+                date(2026, 8, 20),
+            ),
+            "organic_campaign-toto_mid_year_sale_2026-2026-08-20.docx",
+        )
+
+    def test_default_reports_directory_is_workspace_reports_folder(self) -> None:
+        self.assertEqual(DEFAULT_REPORTS_DIR, ROOT.parent / "reports")
+
+    def test_detects_boosted_single_campaign(self) -> None:
+        self.campaign["isBoostingOpted"] = True
+        for promotion in self.source.data["promotions"]:
+            promotion["type"] = "single"
+
+        self.assertEqual(
+            detect_report_type(self.source, self.campaign, self.config),
+            "Organic Campaign",
+        )
+
+    def test_detects_cross_post_and_sub_post_before_boosting(self) -> None:
+        self.campaign["isBoostingOpted"] = True
+        for index, promotion in enumerate(self.source.data["promotions"]):
+            promotion["type"] = "cross-post" if index % 2 == 0 else "sub"
+
+        self.assertEqual(
+            detect_report_type(self.source, self.campaign, self.config),
+            "Cross-Posted & Sub post Campaign",
+        )
+
+    def test_sub_post_alone_does_not_select_boosted_single_report(self) -> None:
+        self.campaign["isBoostingOpted"] = True
+        for promotion in self.source.data["promotions"]:
+            promotion["type"] = "sub"
+
+        self.assertEqual(
+            detect_report_type(self.source, self.campaign, self.config),
+            "Standard",
+        )
+
+    def test_ineligible_status_does_not_affect_campaign_classification(self) -> None:
+        self.campaign["isBoostingOpted"] = False
+        for promotion in self.source.data["promotions"]:
+            promotion["type"] = "single"
+        self.source.data["promotions"][0]["type"] = "cross-post"
+        self.source.data["promotions"][0]["status"] = "Draft"
+        self.source.data["promotions"][1]["type"] = "sub"
+        self.source.data["promotions"][1]["status"] = "Rejected"
+        self.source.get_promotions = lambda campaign_id, statuses: list(
+            self.source.data["promotions"]
+        )
+
+        self.assertEqual(
+            detect_report_type(self.source, self.campaign, self.config),
+            "Standard",
+        )
+
+    def test_mongo_style_livestream_detector_has_priority(self) -> None:
+        class LivestreamDetectedSource:
+            def is_tiktok_livestream_campaign(self, campaign_object_id):
+                return True
+
+            def get_promotions(self, campaign_object_id, statuses):
+                raise AssertionError("Promotions should not be queried after livestream detection")
+
+        self.assertEqual(
+            detect_report_type(LivestreamDetectedSource(), self.campaign, self.config),
+            "TikTok Livestream",
+        )
+
+    def test_livestream_confirmation_accepts_enter_and_rejects_cancel(self) -> None:
+        with patch("builtins.input", return_value=""):
+            self.assertTrue(confirm_livestream_sheet(ROOT / "sheet.xlsx", "LIVE-01"))
+        with patch("builtins.input", return_value="CANCEL"):
+            self.assertFalse(confirm_livestream_sheet(ROOT / "sheet.xlsx", "LIVE-01"))
+
+    def test_out_of_platform_question_accepts_yes_and_no(self) -> None:
+        with patch("builtins.input", return_value="yes"):
+            self.assertTrue(ask_out_of_platform_promotions())
+        with patch("builtins.input", return_value="no"):
+            self.assertFalse(ask_out_of_platform_promotions())
+
+    def test_out_of_platform_rows_are_merged_with_database_data(self) -> None:
+        row = {
+            "campaign_reference": "BBAG08",
+            "promotion_id": "outside_01",
+            "status": "Payment Success",
+            "influencer_id": "outside_creator_01",
+            "platform": "Instagram",
+            "promo_format": "Reel",
+            "promotion_type": "single",
+            "earnings": 200,
+            "job_title": "Out-of-platform creator reel",
+            "job_url": "https://example.com/outside-01",
+            "followers": 5000,
+            "views": 1000,
+            "engagement": 100,
+            "engagement_rate_by_followers": 2,
+            "engagement_rate_by_views": 10,
+            "promotional_impact_score": 25,
+            "collected_at": "2026-08-20",
+        }
+        merged = MergedDataSource(
+            self.source,
+            [row],
+            "BBAG08",
+            self.campaign["_id"],
+        )
+
+        report = build_report_data(merged, "BBAG08", self.config)
+
+        self.assertEqual(report["Campaign Overview"]["Pieces of Content Submitted"], 11)
+        self.assertEqual(report["Campaign Performance"]["Total Reach"], 32371)
+
+    def test_out_of_platform_rows_require_every_template_field(self) -> None:
+        with self.assertRaisesRegex(ValueError, "missing required column.*job_url"):
+            MergedDataSource(
+                self.source,
+                [{"campaign_reference": "BBAG08"}],
+                "BBAG08",
+                self.campaign["_id"],
+            )
+
+    def test_livestream_sheet_keeps_database_campaign_metadata(self) -> None:
+        workbook = (
+            ROOT
+            / "templates"
+            / "tiktok_livestream_campaign_data_source_format - tiktok_livestream_campaign_data.xlsx"
+        )
+        campaign = {
+            "_id": "mongo_campaign_id",
+            "referenceNumber": "LIVE-01",
+            "name": "Database Livestream Name",
+            "budget": 7500,
+            "isBoostingOpted": True,
+        }
+        source = LivestreamExcelSource(
+            workbook,
+            campaign=campaign,
+            campaign_reference="LIVE-01",
+        )
+
+        loaded = source.get_campaign("LIVE-01")
+        promotions = source.get_promotions(loaded["_id"], self.config.promotion_statuses)
+
+        self.assertEqual(loaded["_id"], "mongo_campaign_id")
+        self.assertEqual(loaded["name"], "Database Livestream Name")
+        self.assertTrue(promotions)
+        self.assertTrue(all(promotion["campaignId"] == "mongo_campaign_id" for promotion in promotions))
+
+
+if __name__ == "__main__":
+    unittest.main()

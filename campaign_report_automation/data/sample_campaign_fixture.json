@@ -1,0 +1,51 @@
+{
+  "campaigns": [
+    {
+      "_id": "campaign_bbag08",
+      "referenceNumber": "BBAG08",
+      "name": "TOTO Mid-Year Sale 2026",
+      "goal": {"type": "Awareness"},
+      "campaignAtisfyFee": 0,
+      "currencyCode": "SGD",
+      "currencyConversionRate": 1,
+      "startDate": "2026-06-01",
+      "endDate": "2026-06-30"
+    }
+  ],
+  "promotions": [
+    {"_id": "post_01", "campaignId": "campaign_bbag08", "status": "Payment Success", "influencerId": "inf_01", "promoPlatform": "Instagram", "promoFormat": "Reels", "promoType": "content", "earnings": 540, "jobUrl": "https://example.com/post-1", "jobTitle": "Family bathroom cleaning routine featuring TOTO smart toilet hygiene benefits"},
+    {"_id": "post_02", "campaignId": "campaign_bbag08", "status": "Payment Success", "influencerId": "inf_02", "promoPlatform": "Instagram", "promoFormat": "Reels", "promoType": "content", "earnings": 540, "jobUrl": "https://example.com/post-2", "jobTitle": "Homeowner lifestyle upgrade with Japanese toilet comfort and premium bathroom experience"},
+    {"_id": "post_03", "campaignId": "campaign_bbag08", "status": "Payment Success", "influencerId": "inf_03", "promoPlatform": "TikTok", "promoFormat": "Videos", "promoType": "content", "earnings": 150, "jobUrl": "https://example.com/post-3", "jobTitle": "Mid-Year Sale discount video explaining TOTO automatic flushing and savings"},
+    {"_id": "post_04", "campaignId": "campaign_bbag08", "status": "Payment Success", "influencerId": "inf_04", "promoPlatform": "Instagram", "promoFormat": "Reels", "promoType": "content", "earnings": 540, "jobUrl": "https://example.com/post-4", "jobTitle": "Household hygiene story for parents managing children and bathroom cleaning"},
+    {"_id": "post_05", "campaignId": "campaign_bbag08", "status": "Payment Success", "influencerId": "inf_05", "promoPlatform": "Instagram", "promoFormat": "Reels", "promoType": "content", "earnings": 540, "jobUrl": "https://example.com/post-5", "jobTitle": "Luxury bathroom transformation with TOTO smart technology and comfort features"},
+    {"_id": "post_06", "campaignId": "campaign_bbag08", "status": "Payment Success", "influencerId": "inf_06", "promoPlatform": "Instagram", "promoFormat": "Reels", "promoType": "content", "earnings": 540, "jobUrl": "https://example.com/post-6", "jobTitle": "Daily home routine demonstrating self-cleaning and sanitation benefits"},
+    {"_id": "post_07", "campaignId": "campaign_bbag08", "status": "Payment Success", "influencerId": "inf_07", "promoPlatform": "Instagram", "promoFormat": "Reels", "promoType": "content", "earnings": 540, "jobUrl": "https://example.com/post-7", "jobTitle": "Renovation content around premium bathroom upgrade and smart toilet features"},
+    {"_id": "post_08", "campaignId": "campaign_bbag08", "status": "Payment Success", "influencerId": "inf_08", "promoPlatform": "Instagram", "promoFormat": "Reels", "promoType": "content", "earnings": 540, "jobUrl": "https://example.com/post-8", "jobTitle": "Family lifestyle reel on convenience, hygiene, and sale offer urgency"},
+    {"_id": "post_09", "campaignId": "campaign_bbag08", "status": "Payment Success", "influencerId": "inf_09", "promoPlatform": "Instagram", "promoFormat": "Reels", "promoType": "content", "earnings": 540, "jobUrl": "https://example.com/post-9", "jobTitle": "Showroom-inspired product benefit walkthrough for TOTO bathroom technology"},
+    {"_id": "post_10", "campaignId": "campaign_bbag08", "status": "Payment Success", "influencerId": "inf_10", "promoPlatform": "Instagram", "promoFormat": "Reels", "promoType": "content", "earnings": 530, "jobUrl": "https://example.com/post-10", "jobTitle": "Authentic homeowner recommendation highlighting comfort, cleanliness, and Mid-Year Sale savings"}
+  ],
+  "promotional_stats": [
+    {"campaignId": "campaign_bbag08", "promotionId": "post_01", "collectedAt": "2026-07-01T00:00:00Z", "views": 10322, "engagement": 435, "promotionalImpactScore": 41, "engagementRateByViews": 4.21, "engagementRateByFollowers": 3.89},
+    {"campaignId": "campaign_bbag08", "promotionId": "post_02", "collectedAt": "2026-07-01T00:00:00Z", "views": 1956, "engagement": 212, "promotionalImpactScore": 26, "engagementRateByViews": 10.84, "engagementRateByFollowers": 1.16},
+    {"campaignId": "campaign_bbag08", "promotionId": "post_03", "collectedAt": "2026-07-01T00:00:00Z", "views": 185, "engagement": 15, "promotionalImpactScore": 8, "engagementRateByViews": 8.11, "engagementRateByFollowers": 0.24},
+    {"campaignId": "campaign_bbag08", "promotionId": "post_04", "collectedAt": "2026-07-01T00:00:00Z", "views": 1106, "engagement": 22, "promotionalImpactScore": 10, "engagementRateByViews": 1.99, "engagementRateByFollowers": 0.27},
+    {"campaignId": "campaign_bbag08", "promotionId": "post_05", "collectedAt": "2026-07-01T00:00:00Z", "views": 806, "engagement": 258, "promotionalImpactScore": 34, "engagementRateByViews": 32.01, "engagementRateByFollowers": 1.73},
+    {"campaignId": "campaign_bbag08", "promotionId": "post_06", "collectedAt": "2026-07-01T00:00:00Z", "views": 3340, "engagement": 69, "promotionalImpactScore": 19, "engagementRateByViews": 2.07, "engagementRateByFollowers": 0.65},
+    {"campaignId": "campaign_bbag08", "promotionId": "post_07", "collectedAt": "2026-07-01T00:00:00Z", "views": 5142, "engagement": 67, "promotionalImpactScore": 21, "engagementRateByViews": 1.3, "engagementRateByFollowers": 0.69},
+    {"campaignId": "campaign_bbag08", "promotionId": "post_08", "collectedAt": "2026-07-01T00:00:00Z", "views": 3818, "engagement": 288, "promotionalImpactScore": 38, "engagementRateByViews": 7.54, "engagementRateByFollowers": 1.8},
+    {"campaignId": "campaign_bbag08", "promotionId": "post_09", "collectedAt": "2026-07-01T00:00:00Z", "views": 2117, "engagement": 95, "promotionalImpactScore": 22, "engagementRateByViews": 4.49, "engagementRateByFollowers": 0.64},
+    {"campaignId": "campaign_bbag08", "promotionId": "post_10", "collectedAt": "2026-07-01T00:00:00Z", "views": 2579, "engagement": 174, "promotionalImpactScore": 29, "engagementRateByViews": 6.75, "engagementRateByFollowers": 0.77}
+  ],
+  "influencer_followers": [
+    {"influencerId": "inf_01", "platform": "Instagram", "followers": 11174, "collectedAt": "2026-07-01T00:00:00Z"},
+    {"influencerId": "inf_02", "platform": "Instagram", "followers": 18221, "collectedAt": "2026-07-01T00:00:00Z"},
+    {"influencerId": "inf_03", "platform": "TikTok", "followers": 6267, "collectedAt": "2026-07-01T00:00:00Z"},
+    {"influencerId": "inf_04", "platform": "Instagram", "followers": 8193, "collectedAt": "2026-07-01T00:00:00Z"},
+    {"influencerId": "inf_05", "platform": "Instagram", "followers": 14920, "collectedAt": "2026-07-01T00:00:00Z"},
+    {"influencerId": "inf_06", "platform": "Instagram", "followers": 10666, "collectedAt": "2026-07-01T00:00:00Z"},
+    {"influencerId": "inf_07", "platform": "Instagram", "followers": 9748, "collectedAt": "2026-07-01T00:00:00Z"},
+    {"influencerId": "inf_08", "platform": "Instagram", "followers": 15992, "collectedAt": "2026-07-01T00:00:00Z"},
+    {"influencerId": "inf_09", "platform": "Instagram", "followers": 14905, "collectedAt": "2026-07-01T00:00:00Z"},
+    {"influencerId": "inf_10", "platform": "Instagram", "followers": 22507, "collectedAt": "2026-07-01T00:00:00Z"}
+  ]
+}

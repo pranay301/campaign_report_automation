@@ -1,0 +1,268 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+from campaign_report.config import load_config
+from campaign_report.data_sources import FixtureDataSource
+from campaign_report.metrics import build_report_data, join_display, promotion_report_url
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class MetricsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.config = load_config(ROOT / "config" / "report_config.json")
+        self.source = FixtureDataSource(ROOT / "data" / "sample_campaign_fixture.json")
+
+    def test_core_campaign_metrics_match_fixture(self) -> None:
+        data = build_report_data(self.source, "BBAG08", self.config)
+        perf = data["Campaign Performance"]
+        self.assertEqual(perf["Total Reach"], 31371)
+        self.assertEqual(perf["Total Engagement"], 1635)
+        self.assertAlmostEqual(perf["Engagement Rate By Reach"], 7.93)
+        self.assertAlmostEqual(perf["Engagement Rate By Follower"], 1.18)
+        self.assertAlmostEqual(perf["Amount Spent"], 5000)
+
+    def test_influencer_rows_use_per_promotion_metrics_and_submitted_job_urls(self) -> None:
+        first_stat = self.source.data["promotional_stats"][0]
+        first_stat.update({"reactions": 300, "comments": 80, "shares": 55})
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+        rows = data["Influencers-wise Performance"]
+        first_row = rows[0]
+
+        self.assertEqual(first_row["profile_url"], "https://example.com/post-1")
+        self.assertEqual(first_row["views"], 10322)
+        self.assertEqual(first_row["likes"], 300)
+        self.assertEqual(first_row["comments"], 80)
+        self.assertEqual(first_row["shares"], 55)
+        self.assertEqual(first_row["total_engagement"], 435)
+        self.assertEqual(
+            sum(row["views"] for row in rows),
+            data["Campaign Performance"]["Total Reach"],
+        )
+        self.assertEqual(
+            sum(row["total_engagement"] for row in rows),
+            data["Campaign Performance"]["Total Engagement"],
+        )
+        self.assertEqual(first_row["followers"], 11174)
+        self.assertEqual(first_row["platform"], "Instagram")
+
+    def test_follower_counts_resolve_when_platform_casing_differs(self) -> None:
+        for promotion in self.source.data["promotions"]:
+            if promotion["promoPlatform"].lower() == "instagram":
+                promotion["promoPlatform"] = "instagram"
+            else:
+                promotion["promoPlatform"] = "TIKTOK"
+        for row in self.source.data["influencer_followers"]:
+            row["platform"] = str(row["platform"]).lower()
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+        rows = data["Influencers-wise Performance"]
+
+        self.assertEqual(rows[0]["followers"], 11174)
+        self.assertEqual(rows[0]["platform"], "Instagram")
+        tiktok_row = next(row for row in rows if row["platform"] == "TikTok")
+        self.assertEqual(tiktok_row["followers"], 6267)
+        self.assertEqual(set(data["Format-wise Performance"]), {"Instagram", "TikTok"})
+
+    def test_story_uses_connected_account_url_but_other_formats_use_job_url(self) -> None:
+        story = self.source.data["promotions"][0]
+        story["promoFormat"] = "Stories"
+        story["connectedAccountLink"] = "https://instagram.com/story_creator"
+        story["connectedAccountUserHandle"] = "story_creator"
+        reel = self.source.data["promotions"][1]
+        reel["connectedAccountLink"] = "https://instagram.com/reel_creator"
+
+        rows = build_report_data(self.source, "BBAG08", self.config)[
+            "Influencers-wise Performance"
+        ]
+
+        self.assertEqual(rows[0]["profile_url"], "https://instagram.com/story_creator")
+        self.assertEqual(rows[0]["creator_username"], "story_creator")
+        self.assertEqual(rows[1]["profile_url"], reel["jobUrl"])
+
+    def test_tiktok_livestream_uses_connected_account_url(self) -> None:
+        promotion = {
+            "promoPlatform": "TikTok",
+            "promoFormat": "Livestream",
+            "jobUrl": "https://tiktok.com/live/submitted-job",
+            "connectedAccountLink": "https://tiktok.com/@creator",
+        }
+
+        self.assertEqual(
+            promotion_report_url(promotion),
+            "https://tiktok.com/@creator",
+        )
+
+    def test_format_grouping(self) -> None:
+        data = build_report_data(self.source, "BBAG08", self.config)
+        instagram = data["Format-wise Performance"]["Instagram"]["Reels"]
+        tiktok = data["Format-wise Performance"]["TikTok"]["Videos"]
+        self.assertEqual(instagram["Content Posted"], 9)
+        self.assertEqual(tiktok["Content Posted"], 1)
+        self.assertEqual(tiktok["Total Reach"], 185)
+
+    def test_platform_breakdown_uses_proper_case_labels(self) -> None:
+        for promotion in self.source.data["promotions"]:
+            if promotion["promoPlatform"].lower() == "instagram":
+                promotion["promoPlatform"] = "iNsTaGrAm"
+                promotion["promoFormat"] = "rEeLs"
+            else:
+                promotion["promoPlatform"] = "tIkToK"
+                promotion["promoFormat"] = "vIdEoS"
+
+        breakdown = build_report_data(self.source, "BBAG08", self.config)[
+            "Format-wise Performance"
+        ]
+
+        self.assertIn("Instagram", breakdown)
+        self.assertIn("Reels", breakdown["Instagram"])
+        self.assertIn("TikTok", breakdown)
+        self.assertIn("Videos", breakdown["TikTok"])
+
+    def test_campaign_overview_formats_two_or_more_values_with_proper_case(self) -> None:
+        promotions = self.source.data["promotions"]
+        promotions[0]["promoPlatform"] = "instagram"
+        promotions[0]["promoFormat"] = "CAROUSELS"
+        promotions[1]["promoPlatform"] = "TIKTOK"
+        promotions[1]["promoFormat"] = "reels"
+        promotions[2]["promoPlatform"] = "youtube"
+        promotions[2]["promoFormat"] = "videos"
+
+        overview = build_report_data(self.source, "BBAG08", self.config)["Campaign Overview"]
+
+        self.assertEqual(overview["Platform"], "Instagram, TikTok & YouTube")
+        self.assertEqual(overview["Formats"], "Carousel, Reel & Video")
+        self.assertEqual(join_display(["Instagram", "TikTok"]), "Instagram & TikTok")
+
+    def test_all_configured_platforms_and_formats_are_supported(self) -> None:
+        platforms = ["instagram", "tiktok", "youtube", "facebook", "twitch"]
+        formats = [
+            "video",
+            "reel",
+            "image",
+            "carousel",
+            "livestream",
+            "story",
+            "checkin",
+            "short",
+        ]
+        for index, promotion in enumerate(self.source.data["promotions"]):
+            promotion["promoPlatform"] = platforms[index % len(platforms)]
+            promotion["promoFormat"] = formats[index % len(formats)]
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+
+        self.assertEqual(data["Campaign Overview"]["Campaign Type"], "Standard")
+        self.assertEqual(
+            {name.lower() for name in data["Format-wise Performance"]},
+            set(platforms),
+        )
+
+    def test_boosted_campaign_budget_split(self) -> None:
+        campaign = self.source.data["campaigns"][0]
+        campaign["budget"] = 12000
+        campaign["isBoostingOpted"] = True
+        campaign["boostingDetails"] = {"localCurrencyBudget": 3500}
+        for promotion in self.source.data["promotions"]:
+            promotion["type"] = "single"
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+        overview = data["Campaign Overview"]
+
+        self.assertEqual(overview["Campaign Type"], "Organic Campaign")
+        self.assertEqual(overview["Total Budget"], 12000)
+        self.assertEqual(overview["Organic Budget"], 8500)
+        self.assertEqual(overview["Boosting Budget"], 3500)
+        self.assertEqual(overview["Currency"], "SGD")
+
+    def test_single_non_boosted_campaign_is_standard(self) -> None:
+        campaign = self.source.data["campaigns"][0]
+        campaign["isBoostingOpted"] = False
+        for promotion in self.source.data["promotions"]:
+            promotion["type"] = "single"
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+
+        self.assertEqual(data["Campaign Overview"]["Campaign Type"], "Standard")
+
+    def test_cross_post_and_sub_post_campaign_detection_and_aggregation(self) -> None:
+        campaign = self.source.data["campaigns"][0]
+        campaign["isBoostingOpted"] = False
+        for index, promotion in enumerate(self.source.data["promotions"]):
+            promotion["type"] = "cross-post" if index % 2 == 0 else "sub"
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+        overview = data["Campaign Overview"]
+        post_types = data["Post-type Performance"]
+
+        self.assertEqual(overview["Campaign Type"], "Cross-Posted & Sub post Campaign")
+        self.assertEqual(overview["Pieces of Content Display"], "10 (5 Cross-Post, 5 Sub-Post)")
+        self.assertEqual(post_types["cross-post"]["Content Posted"], 5)
+        self.assertEqual(post_types["sub"]["Content Posted"], 5)
+        self.assertEqual(
+            post_types["cross-post"]["Total Reach"] + post_types["sub"]["Total Reach"],
+            data["Campaign Performance"]["Total Reach"],
+        )
+
+    def test_cross_post_sub_post_takes_precedence_over_boosting_flag(self) -> None:
+        campaign = self.source.data["campaigns"][0]
+        campaign["isBoostingOpted"] = True
+        for index, promotion in enumerate(self.source.data["promotions"]):
+            promotion["type"] = "cross-post" if index % 2 == 0 else "sub"
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+
+        self.assertEqual(
+            data["Campaign Overview"]["Campaign Type"],
+            "Cross-Posted & Sub post Campaign",
+        )
+
+    def test_single_parent_takes_precedence_over_cross_post_children(self) -> None:
+        campaign = self.source.data["campaigns"][0]
+        campaign["isBoostingOpted"] = False
+        for index, promotion in enumerate(self.source.data["promotions"]):
+            promotion["type"] = ("single", "cross-post", "sub")[index % 3]
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+
+        self.assertEqual(data["Campaign Overview"]["Campaign Type"], "Standard")
+
+    def test_na_stats_are_zero_for_counts_and_excluded_from_rate_averages(self) -> None:
+        first_stat = self.source.data["promotional_stats"][0]
+        first_stat["engagement"] = "N/A"
+        first_stat["engagementRateByFollowers"] = "N/A"
+        first_stat["engagementRateByViews"] = "N/A"
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+
+        self.assertEqual(data["Campaign Performance"]["Total Engagement"], 1200)
+        first_row = next(
+            row
+            for row in data["Influencers-wise Performance"]
+            if row["jobUrl"] == "https://example.com/post-1"
+        )
+        self.assertEqual(first_row["engagement"], 0)
+        self.assertEqual(first_row["engagementRateByViews"], 0)
+
+    def test_ineligible_status_is_excluded_even_if_source_returns_it(self) -> None:
+        rejected = self.source.data["promotions"][0]
+        rejected["status"] = "Draft"
+        original_get_promotions = self.source.get_promotions
+        self.source.get_promotions = lambda campaign_id, statuses: list(
+            self.source.data["promotions"]
+        )
+
+        try:
+            data = build_report_data(self.source, "BBAG08", self.config)
+        finally:
+            self.source.get_promotions = original_get_promotions
+
+        self.assertEqual(data["Campaign Overview"]["Pieces of Content Submitted"], 9)
+        self.assertEqual(data["Campaign Performance"]["Total Reach"], 21049)
+
+
+if __name__ == "__main__":
+    unittest.main()

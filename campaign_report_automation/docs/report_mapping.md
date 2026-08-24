@@ -1,0 +1,35 @@
+# Report-to-Data Mapping
+
+Reference inspected: `/Users/pratyushsinha/Documents/notebook/(BBAG08)-TOTO Mid-Year Sale 2026.docx`
+
+## Sections
+
+| Report element | Source data | Formula or rule |
+|---|---|---|
+| Campaign title | Static label | `Campaign Report` |
+| Summary callout | Campaign performance + top platform/format | Deterministic text from total reach, average ERR, CPR, and highest-reach platform/format |
+| Campaign Overview | `campaigns`, eligible `promotions` | Goal from `campaigns.goal.type`; platforms/formats from eligible promotions; budget from calculated spend; unique influencers from distinct `influencerId`; content count from eligible promotions |
+| Performance Metrics tiles | Latest `promotional_stats`, eligible `promotions` | Total reach = sum latest `views`; total engagement = sum latest `engagement`; ERR/ERF = average of supplied post-level rates; CPR = spend / reach; CPE = spend / engagement |
+| Platform Performance Breakdown | Eligible promotions grouped by `promoPlatform` + `promoFormat` | Same calculations as campaign metrics, grouped by platform and format |
+| Why campaign performed well | Promotion `jobTitle`/content descriptions | Deterministic keyword rules in `campaign_report/narratives.py`; no LLM calls |
+| Influencers' Performance | Promotions + latest stats + latest followers | One row per eligible promotion: URL, followers, reach/views, engagement, ERR, ERF |
+| Metrics legend | Static definitions from sample | Same labels as sample: URL, FW, Reach, Eng, ERR, ERF |
+| Performance vs Benchmarks | Calculated campaign metrics + config benchmarks | Benchmarks loaded from `config/report_config.json`; analysis text selected by deterministic comparison rules |
+| Key Takeaways & Insights | Campaign metrics + top format | Deterministic rules highlight reach, top format contribution, ERR, and CPR where supported |
+| Recommendations | Top format + data-quality needs | Reviewable deterministic defaults in `campaign_report/narratives.py` |
+| Summary of next steps | Campaign metrics + configurable scaling assumptions | Uses `next_campaign` settings in config; projections are configurable assumptions, not historical facts |
+| Reference & Metrics Definitions | Static definitions | Stored in `campaign_report/narratives.py` |
+
+## Definitions Preserved From Notebook/Sample
+
+The notebook and sample use average post-level engagement-rate fields for ERR and ERF. The rendered sample values, 7.93% ERR and 1.18% ERF, match the average of post-level rates, so the generator preserves that definition.
+
+Spend uses the notebook formula:
+
+`spend = earnings / (1 - campaignAtisfyFee) / currencyConversionRate`
+
+## Elements Not Automated
+
+The original notebook used Cohere/OpenAI calls for some insight prose. Those calls were intentionally removed because the request requires transparent, deterministic narrative rules and no hard-coded secrets.
+
+The sample does not contain conventional charts. The generator reproduces the report's KPI tile tables and benchmark tables; no unsupported chart has been invented.
