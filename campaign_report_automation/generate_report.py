@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
-from datetime import date
+from datetime import datetime
 from pathlib import Path
 
 from campaign_report.config import load_config
@@ -140,15 +140,16 @@ def confirm_out_of_platform_sheet(sheet_path: Path, campaign_id: str) -> bool:
 
 
 def build_report_filename(
+    campaign_reference: str,
     campaign_type: str,
     campaign_name: str,
-    generated_date: date | None = None,
+    generated_at: datetime | None = None,
 ) -> str:
-    """Return <campaign type>-<campaign name>-<generated date>.docx."""
-    generated_date = generated_date or date.today()
+    """Return (reference)_(type)_name_generation-date-and-time.docx."""
+    generated_at = generated_at or datetime.now()
     return (
-        f"{slugify(campaign_type)}-{slugify(campaign_name)}-"
-        f"{generated_date.isoformat()}.docx"
+        f"({slugify(campaign_reference).upper()})_({slugify(campaign_type)})_"
+        f"{slugify(campaign_name)}_{generated_at.strftime('%Y-%m-%d_%H-%M-%S')}.docx"
     )
 
 
@@ -264,7 +265,10 @@ def main() -> int:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     campaign_name = str(campaign.get("name") or campaign_id)
-    docx_path = output_dir / build_report_filename(report_type, campaign_name)
+    campaign_reference = str(campaign.get("referenceNumber") or campaign_id)
+    docx_path = output_dir / build_report_filename(
+        campaign_reference, report_type, campaign_name
+    )
 
     try:
         generate_docx(

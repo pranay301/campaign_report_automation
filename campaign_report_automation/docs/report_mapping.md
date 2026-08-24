@@ -17,7 +17,7 @@ Reference inspected: `/Users/pratyushsinha/Documents/notebook/(BBAG08)-TOTO Mid-
 | Performance vs Benchmarks | Calculated campaign metrics + config benchmarks | Benchmarks loaded from `config/report_config.json`; analysis text selected by deterministic comparison rules |
 | Key Takeaways & Insights | Campaign metrics + top format | Deterministic rules highlight reach, top format contribution, ERR, and CPR where supported |
 | Recommendations | Top format + data-quality needs | Reviewable deterministic defaults in `campaign_report/narratives.py` |
-| Summary of next steps | Campaign metrics + configurable scaling assumptions | Uses `next_campaign` settings in config; projections are configurable assumptions, not historical facts |
+| Summary of next steps | Campaign budget, platform/format mix, creator count, performance, and generation date | Recommends a rule-based budget and creator range; projections discount linear scaling for efficiency retention and apply conservative multiplier caps; the suggested period is months three and four after the generation reference month |
 | Reference & Metrics Definitions | Static definitions | Stored in `campaign_report/narratives.py` |
 
 ## Definitions Preserved From Notebook/Sample

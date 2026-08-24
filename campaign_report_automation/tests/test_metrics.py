@@ -1,12 +1,22 @@
 from __future__ import annotations
 
 import unittest
+from datetime import date
 from pathlib import Path
 
 from campaign_report.config import load_config
 from campaign_report.data_sources import FixtureDataSource
 from campaign_report.metrics import build_report_data, join_display, promotion_report_url
-from campaign_report.narratives import best_metric_against_benchmark, build_narratives
+from campaign_report.narratives import (
+    best_metric_against_benchmark,
+    benchmark_sentence,
+    build_narratives,
+    next_steps,
+    suggested_budget_range,
+    suggested_campaign_period,
+    suggested_creator_strategy,
+    suggested_platform_mix,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,6 +34,68 @@ class MetricsTest(unittest.TestCase):
         self.assertAlmostEqual(perf["Engagement Rate By Reach"], 7.93)
         self.assertAlmostEqual(perf["Engagement Rate By Follower"], 1.18)
         self.assertAlmostEqual(perf["Amount Spent"], 5000)
+
+    def test_next_steps_apply_budget_creator_projection_and_period_rules(self) -> None:
+        data = build_report_data(self.source, "BBAG08", self.config)
+
+        result = next_steps(data, self.config, generated_on=date(2026, 8, 24))
+
+        self.assertIn("SGD 15K–25K", result["lead"])
+        self.assertIn("Instagram and TikTok collectively delivered 31.4K reach", result["lead"])
+        self.assertIn("maintaining the proven Instagram Reels and TikTok Videos mix", result["allocation"])
+        self.assertIn("maintaining the current creator pool of 10 creators", result["allocation"])
+        self.assertEqual(
+            result["projected_reach"],
+            "71K–141K total reach (~2.3x–4.5x current reach)",
+        )
+        self.assertEqual(
+            result["projected_engagement"],
+            "3.4K–6.9K total engagements (~2.1x–4.2x current engagement), while targeting a lower CPE",
+        )
+        self.assertIn("December 2026–January 2027 period", result["in_short"])
+
+    def test_next_step_budget_and_creator_boundaries(self) -> None:
+        self.assertEqual(suggested_budget_range(1_000), (15_000, 25_000))
+        self.assertEqual(suggested_budget_range(10_000), (15_000, 25_000))
+        self.assertEqual(suggested_budget_range(12_301), (25_000, 37_000))
+        self.assertEqual(suggested_creator_strategy(4), "expanding the creator pool to 8–12 creators")
+        self.assertEqual(suggested_creator_strategy(5), "expanding the creator pool to 10–15 creators")
+        self.assertEqual(suggested_creator_strategy(9), "expanding the creator pool to 10–15 creators")
+        self.assertEqual(suggested_creator_strategy(10), "maintaining the current creator pool of 10 creators")
+        self.assertEqual(suggested_creator_strategy(16), "maintaining the current creator pool of 16 creators")
+
+    def test_next_step_platform_mix_rules(self) -> None:
+        instagram = {"Format-wise Performance": {"Instagram": {"Reels": {}}}}
+        tiktok = {"Format-wise Performance": {"TikTok": {"Videos": {}}}}
+        mixed = {
+            "Format-wise Performance": {
+                "Instagram": {"Reels": {}},
+                "TikTok": {"Videos": {}},
+            }
+        }
+
+        self.assertEqual(
+            suggested_platform_mix(instagram),
+            "retaining Instagram Reels and adding TikTok Videos",
+        )
+        self.assertEqual(
+            suggested_platform_mix(tiktok),
+            "retaining TikTok Videos and adding Instagram Reels",
+        )
+        self.assertEqual(
+            suggested_platform_mix(mixed),
+            "maintaining the proven Instagram Reels and TikTok Videos mix",
+        )
+
+    def test_next_step_period_uses_generation_day_cutoff(self) -> None:
+        self.assertEqual(
+            suggested_campaign_period(date(2026, 8, 15)),
+            "November 2026–December 2026",
+        )
+        self.assertEqual(
+            suggested_campaign_period(date(2026, 8, 16)),
+            "December 2026–January 2027",
+        )
 
     def test_summary_uses_metric_that_performs_best_against_benchmark(self) -> None:
         data = build_report_data(self.source, "BBAG08", self.config)
@@ -69,6 +141,34 @@ class MetricsTest(unittest.TestCase):
                 performance, "SGD", benchmarks
             )
             self.assertEqual(label, expected_label)
+
+    def test_benchmark_analysis_uses_metric_specific_scenarios(self) -> None:
+        rate_benchmark = (3.0, 8.0)
+        cost_benchmark = (0.2, 0.3)
+        cases = [
+            ("ERR", 5.0, rate_benchmark, True, None, "reflects healthy audience interaction"),
+            ("ERR", 9.0, rate_benchmark, True, None, "exceeded the benchmark"),
+            ("ERR", 2.0, rate_benchmark, True, None, "sits below the benchmark"),
+            ("FER", 5.0, rate_benchmark, True, None, "solid creator-audience alignment"),
+            ("FER", 9.0, rate_benchmark, True, None, "outperformed the benchmark"),
+            ("FER", 2.0, rate_benchmark, True, None, "follower engagement was below"),
+            ("CPE", 0.25, cost_benchmark, False, "SGD", "CPE sits within benchmark"),
+            ("CPE", 0.10, cost_benchmark, False, "SGD", "achieved a CPE below the industry benchmark"),
+            ("CPE", 0.40, cost_benchmark, False, "SGD", "is above benchmark"),
+            ("CPR", 0.25, cost_benchmark, False, "SGD", "cost per reach remained within benchmark"),
+            ("CPR", 0.10, cost_benchmark, False, "SGD", "cost per reach below the industry benchmark"),
+            ("CPR", 0.40, cost_benchmark, False, "SGD", "sits above benchmark"),
+        ]
+
+        for label, value, benchmark, higher_is_better, currency, expected in cases:
+            analysis = benchmark_sentence(
+                label,
+                value,
+                benchmark,
+                higher_is_better,
+                currency,
+            )
+            self.assertIn(expected, analysis)
 
     def test_influencer_rows_use_per_promotion_metrics_and_submitted_job_urls(self) -> None:
         first_stat = self.source.data["promotional_stats"][0]

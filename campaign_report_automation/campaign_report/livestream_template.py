@@ -12,7 +12,7 @@ from docx.oxml.ns import qn
 from .config import ReportConfig
 from .docx_layout import center_table_on_page
 from .formatting import compact_number, money, money_compact, percent
-from .narratives import benchmark_rows, build_narratives
+from .narratives import benchmark_rows, benchmark_sentence, build_narratives
 from .validation import to_float
 
 
@@ -500,13 +500,14 @@ def _average(values: list[float]) -> float:
 def _cost_benchmark_analysis(
     label: str, value: float, benchmark: tuple[float, float], currency: str
 ) -> str:
-    low, high = benchmark
-    value_text = money(value, currency, 3)
-    if low <= value <= high:
-        return f"The campaign's {value_text} {label} is within the livestream benchmark range."
-    if value < low:
-        return f"The campaign's {value_text} {label} is below the benchmark range, indicating efficient spend."
-    return f"The campaign's {value_text} {label} is above the benchmark range, indicating room to improve cost efficiency."
+    return benchmark_sentence(
+        label,
+        value,
+        benchmark,
+        higher_is_better=False,
+        currency=currency,
+        places=3,
+    )
 
 
 def _restore_preserved_parts(output_path: Path, template_path: Path) -> None:

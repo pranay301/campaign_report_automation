@@ -59,10 +59,10 @@ If `--output-dir` is omitted, reports are saved in
 `D:\Power BI_Python\campaign_report_automation\reports`. The filename format is:
 
 ```text
-<campaign-type>-<campaigns.name>-<generated-date>.docx
+(<CAMPAIGN-REFERENCE>)_(<campaign-type>)_<campaigns.name>_<generated-date>_<generated-time>.docx
 ```
 
-For example: `standard-toto_mid_year_sale_2026-2026-08-20.docx`. PDF exports use
+For example: `(BBAG08)_(standard)_toto_mid_year_sale_2026_2026-08-20_15-42-08.docx`. PDF exports use
 the same filename stem.
 
 ## Unified Interactive Runner

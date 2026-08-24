@@ -711,7 +711,7 @@ def add_next_steps(doc: Document, next_steps: dict[str, str]) -> None:
     p.paragraph_format.space_before = Pt(8)
     bold = p.add_run("In short: ")
     bold.bold = True
-    p.add_run("scale the proven format first, keep validation checks in place, and refresh benchmarks after the next reporting cycle.")
+    p.add_run(next_steps["in_short"])
 
 
 def add_metric_definitions(doc: Document, definitions: list[tuple[str, str]]) -> None:

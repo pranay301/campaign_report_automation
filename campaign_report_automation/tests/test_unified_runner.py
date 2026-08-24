@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import unittest
-from datetime import date
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -36,14 +36,15 @@ class UnifiedRunnerTest(unittest.TestCase):
             "Standard",
         )
 
-    def test_report_filename_uses_type_campaign_name_and_generated_date(self) -> None:
+    def test_report_filename_uses_uppercase_reference_type_name_and_timestamp(self) -> None:
         self.assertEqual(
             build_report_filename(
+                "bbag08",
                 "Organic Campaign",
                 "TOTO Mid-Year Sale 2026",
-                date(2026, 8, 20),
+                datetime(2026, 8, 20, 15, 42, 8),
             ),
-            "organic_campaign-toto_mid_year_sale_2026-2026-08-20.docx",
+            "(BBAG08)_(organic_campaign)_toto_mid_year_sale_2026_2026-08-20_15-42-08.docx",
         )
 
     def test_default_reports_directory_is_workspace_reports_folder(self) -> None:

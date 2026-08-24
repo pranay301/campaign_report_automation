@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import math
+from datetime import date
 from typing import Any
 
 from .ai_narratives import GeminiNarrativeGenerator, NarrativeGenerationError
@@ -284,18 +286,82 @@ def benchmark_sentence(
     benchmark: tuple[float, float],
     higher_is_better: bool,
     currency: str | None = None,
+    places: int = 2,
 ) -> str:
     low, high = benchmark
-    value_text = money(value, currency, 2) if currency else percent(value)
-    if low <= value <= high:
-        return f"The campaign's {value_text} {label} sits within the benchmark range, indicating performance in line with expected market norms."
-    if higher_is_better and value > high:
-        return f"The campaign's {value_text} {label} is above benchmark, indicating stronger-than-expected audience response."
-    if not higher_is_better and value < low:
-        return f"The campaign's {value_text} {label} outperforms benchmark, indicating efficient media spend."
-    if higher_is_better:
-        return f"The campaign's {value_text} {label} is below benchmark, indicating room to improve content resonance."
-    return f"The campaign's {value_text} {label} is above benchmark, indicating room to improve cost efficiency."
+    value_text = money(value, currency, places) if currency else percent(value)
+    metric = label.strip().upper()
+    within_benchmark = low <= value <= high
+
+    if metric == "ERR":
+        if within_benchmark:
+            return (
+                f"A {value_text} engagement rate by reach reflects healthy audience interaction, "
+                "showing that the content successfully captured attention and encouraged meaningful engagement."
+            )
+        if value > high:
+            return (
+                f"At {value_text}, engagement by reach exceeded the benchmark, highlighting strong "
+                "content resonance and highly responsive audience interest."
+            )
+        return (
+            f"While {value_text} sits below the benchmark, the campaign still generated valuable "
+            "audience interactions, providing a strong foundation to further strengthen content engagement."
+        )
+
+    if metric in {"ERF", "FER"}:
+        if within_benchmark:
+            return (
+                f"The {value_text} follower engagement rate demonstrates solid creator-audience "
+                "alignment, with followers actively responding to the sponsored content."
+            )
+        if value > high:
+            return (
+                f"With a {value_text} engagement rate, the campaign outperformed the benchmark, "
+                "showcasing strong creator influence and excellent audience responsiveness."
+            )
+        return (
+            f"At {value_text}, follower engagement was below the benchmark, while still showing "
+            "encouraging audience interest and clear potential to drive stronger interactions."
+        )
+
+    if metric == "CPE":
+        if within_benchmark:
+            return (
+                f"A {value_text} CPE sits within benchmark, reflecting a balanced investment in "
+                "generating quality and meaningful audience interactions."
+            )
+        if value < low:
+            return (
+                f"At {value_text}, the campaign achieved a CPE below the industry benchmark, still "
+                "demonstrating efficient budget utilization while driving valuable audience interactions."
+            )
+        return (
+            f"While {value_text} is above benchmark, the campaign successfully delivered quality "
+            "engagements, with opportunities to further optimize efficiency in future activations."
+        )
+
+    if metric == "CPR":
+        if within_benchmark:
+            return (
+                f"At {value_text}, cost per reach remained within benchmark, demonstrating efficient "
+                "budget utilization and competitive audience delivery."
+            )
+        if value < low:
+            return (
+                f"At {value_text}, the campaign delivered a cost per reach below the industry "
+                "benchmark, still demonstrating efficient budget utilization and strong value in audience delivery."
+            )
+        return (
+            f"While {value_text} sits above benchmark, the campaign successfully expanded audience "
+            "visibility, creating opportunities to further enhance reach efficiency in future campaigns."
+        )
+
+    if within_benchmark:
+        return f"The campaign's {value_text} {label} sits within the benchmark range."
+    if higher_is_better and value > high or not higher_is_better and value < low:
+        return f"The campaign's {value_text} {label} outperformed the benchmark."
+    return f"The campaign's {value_text} {label} did not meet the benchmark range."
 
 
 def key_takeaways(report_data: dict[str, Any], config: ReportConfig, benchmark_cfg: dict[str, tuple[float, float]] | None = None) -> list[tuple[str, str]]:
@@ -375,23 +441,157 @@ def recommendation_section(report_data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def next_steps(report_data: dict[str, Any], config: ReportConfig) -> dict[str, Any]:
+def next_steps(
+    report_data: dict[str, Any],
+    config: ReportConfig,
+    generated_on: date | None = None,
+) -> dict[str, Any]:
+    del config  # Livestream projections continue to use the configured legacy ranges.
+    overview = report_data["Campaign Overview"]
     performance = report_data["Campaign Performance"]
-    platform, promo_format, _ = best_format_by_reach(report_data)
-    reach_low = int(performance["Total Reach"] * config.projection_reach_multiplier[0])
-    reach_high = int(performance["Total Reach"] * config.projection_reach_multiplier[1])
-    engagement_low = int(performance["Total Engagement"] * config.projection_engagement_multiplier[0])
-    engagement_high = int(performance["Total Engagement"] * config.projection_engagement_multiplier[1])
+    currency = overview["Currency"]
+    current_budget = float(overview.get("Total Budget") or 0)
+    budget_low, budget_high = suggested_budget_range(current_budget)
+    creator_strategy = suggested_creator_strategy(
+        int(overview.get("Unique Influencers Activated") or 0)
+    )
+    mix_strategy = suggested_platform_mix(report_data)
+
+    if current_budget > 0:
+        low_budget_ratio = budget_low / current_budget
+        high_budget_ratio = budget_high / current_budget
+    else:
+        low_budget_ratio = high_budget_ratio = 1.0
+
+    reach_low_multiplier = min(5.0, max(1.0, low_budget_ratio * 0.75))
+    reach_high_multiplier = min(8.0, max(reach_low_multiplier, high_budget_ratio * 0.90))
+    engagement_low_multiplier = min(8.0, max(1.0, low_budget_ratio * 0.70))
+    engagement_high_multiplier = min(
+        15.0, max(engagement_low_multiplier, high_budget_ratio * 0.85)
+    )
+    reach_low = round_projection(performance["Total Reach"] * reach_low_multiplier)
+    reach_high = round_projection(performance["Total Reach"] * reach_high_multiplier)
+    engagement_low = round_projection(
+        performance["Total Engagement"] * engagement_low_multiplier
+    )
+    engagement_high = round_projection(
+        performance["Total Engagement"] * engagement_high_multiplier
+    )
+    if performance["Total Reach"]:
+        reach_low_multiplier = reach_low / performance["Total Reach"]
+        reach_high_multiplier = reach_high / performance["Total Reach"]
+    if performance["Total Engagement"]:
+        engagement_low_multiplier = engagement_low / performance["Total Engagement"]
+        engagement_high_multiplier = engagement_high / performance["Total Engagement"]
+
+    platforms = list(report_data.get("Format-wise Performance", {}))
+    platform_text = join_words(platforms) or "The campaign"
+    platform_delivery = (
+        f"{platform_text} collectively" if len(platforms) > 1 else platform_text
+    )
+    target_period = suggested_campaign_period(generated_on or date.today())
+    budget_text = f"{money_compact(budget_low, currency)}–{compact_number(budget_high)}"
     return {
         "lead": (
-            f"Given the campaign's observed reach efficiency, increasing the budget to "
-            f"{money_compact(config.next_budget_min, report_data['Campaign Overview']['Currency'])} to "
-            f"{money_compact(config.next_budget_max, report_data['Campaign Overview']['Currency'])} should be evaluated against the same content mix and creator quality controls."
+            f"Given the campaign’s observed performance, increasing the budget to {budget_text} "
+            f"represents a measured scaling opportunity. {platform_delivery} delivered "
+            f"{compact_number(performance['Total Reach'])} reach, achieving "
+            f"{percent(performance['Engagement Rate By Reach'])} ERR, "
+            f"{percent(performance['Engagement Rate By Follower'])} ERF, a Cost per Reach of "
+            f"{money(performance['Cost Per Reach (CPR)'], currency, 2)}, and a Cost per "
+            f"Engagement of {money(performance['Cost Per Engagement (CPE)'], currency, 2)}."
         ),
-        "allocation": f"Allocate incremental spend first to {platform} {promo_format}, then expand only where early content performance remains within benchmark.",
-        "projected_reach": f"{compact_number(reach_low)}-{compact_number(reach_high)} total reach, using the configured scaling multiplier.",
-        "projected_engagement": f"{compact_number(engagement_low)}-{compact_number(engagement_high)} total engagements, assuming engagement quality holds.",
+        "allocation": (
+            f"By {mix_strategy} and {creator_strategy}, the next campaign is projected to achieve:"
+        ),
+        "projected_reach": (
+            f"{compact_number(reach_low)}–{compact_number(reach_high)} total reach "
+            f"(~{reach_low_multiplier:.1f}x–{reach_high_multiplier:.1f}x current reach)"
+        ),
+        "projected_engagement": (
+            f"{compact_number(engagement_low)}–{compact_number(engagement_high)} total engagements "
+            f"(~{engagement_low_multiplier:.1f}x–{engagement_high_multiplier:.1f}x current "
+            f"engagement), while targeting a lower CPE"
+        ),
+        "in_short": (
+            f"if the budget increases to {budget_text} and is allocated using the recommended "
+            f"platform, format, and creator mix, it should scale the campaign’s validated "
+            f"performance without assuming perfect linear efficiency. We recommend targeting "
+            f"the {target_period} period."
+        ),
     }
+
+
+def suggested_budget_range(current_budget: float) -> tuple[float, float]:
+    if current_budget <= 10_000:
+        return 15_000.0, 25_000.0
+    return round_up_to_thousand(current_budget * 2), round_up_to_thousand(
+        current_budget * 3
+    )
+
+
+def round_up_to_thousand(value: float) -> float:
+    return float(math.ceil(value / 1000) * 1000)
+
+
+def suggested_creator_strategy(influencer_count: int) -> str:
+    if influencer_count < 5:
+        return "expanding the creator pool to 8–12 creators"
+    if influencer_count < 10:
+        return "expanding the creator pool to 10–15 creators"
+    return f"maintaining the current creator pool of {influencer_count} creators"
+
+
+def suggested_platform_mix(report_data: dict[str, Any]) -> str:
+    format_wise = report_data.get("Format-wise Performance", {})
+    platforms = list(format_wise)
+    formats = {
+        promo_format
+        for platform_formats in format_wise.values()
+        for promo_format in platform_formats
+    }
+    combinations = [
+        f"{platform} {promo_format}"
+        for platform, platform_formats in format_wise.items()
+        for promo_format in platform_formats
+    ]
+    mix_text = join_words(combinations)
+
+    if len(platforms) == 1 and platforms[0].casefold() == "instagram":
+        return f"retaining {mix_text} and adding TikTok Videos"
+    if len(platforms) == 1 and platforms[0].casefold() == "tiktok":
+        return f"retaining {mix_text} and adding Instagram Reels"
+    if len(platforms) >= 2 and len(formats) >= 2:
+        return f"maintaining the proven {mix_text} mix"
+    if len(platforms) == 1:
+        return f"retaining {mix_text} and adding Instagram Reels and TikTok Videos"
+    return f"maintaining the {join_words(platforms)} platform mix and testing an additional platform-native format"
+
+
+def round_projection(value: float) -> int:
+    increment = 1000 if value >= 10_000 else 100 if value >= 1_000 else 10
+    return int(round(value / increment) * increment)
+
+
+def suggested_campaign_period(generated_on: date) -> str:
+    reference = generated_on if generated_on.day <= 15 else add_months(generated_on, 1)
+    start = add_months(reference, 3)
+    end = add_months(reference, 4)
+    return f"{start.strftime('%B %Y')}–{end.strftime('%B %Y')}"
+
+
+def add_months(value: date, months: int) -> date:
+    month_index = value.year * 12 + value.month - 1 + months
+    return date(month_index // 12, month_index % 12 + 1, 1)
+
+
+def join_words(values: list[str]) -> str:
+    values = [str(value) for value in values if str(value)]
+    if len(values) < 2:
+        return "".join(values)
+    if len(values) == 2:
+        return " and ".join(values)
+    return f"{', '.join(values[:-1])}, and {values[-1]}"
 
 
 def metric_definitions() -> list[tuple[str, str]]:

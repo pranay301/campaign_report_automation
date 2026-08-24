@@ -215,10 +215,11 @@ if __name__ == "__main__":
     if len(sys.argv) > 1:
         out_path = Path(sys.argv[1])
     else:
+        campaign_reference = slugify(str(data_source.campaign_reference)).upper()
         campaign_type = slugify(str(report_data["Campaign Overview"].get("Campaign Type") or "TikTok Livestream"))
         campaign_name = slugify(str(report_data["Campaign Overview"].get("Name") or "LIVE-01"))
-        generated_date = datetime.now().date().isoformat()
-        out_path = output_dir / f"{campaign_type}-{campaign_name}-{generated_date}.docx"
+        generated_at = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        out_path = output_dir / f"({campaign_reference})_({campaign_type})_{campaign_name}_{generated_at}.docx"
     
     # Ensure output directory exists
     out_path.parent.mkdir(parents=True, exist_ok=True)
