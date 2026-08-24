@@ -108,7 +108,7 @@ def generate_livestream_template_docx(
 
     _replace_paragraph(doc.paragraphs[35], "Influencers' Performance")
     creator_definitions = [
-        ("Acc. URL", "Link to social media account"),
+        ("URL", "Link to social media account"),
         ("Fw", "Followers"),
         ("Reach", "Total Views"),
         ("Like", "Total Likes"),
@@ -124,7 +124,7 @@ def generate_livestream_template_docx(
     _replace_paragraph(doc.paragraphs[45], "TikTok Influencer GMV Sales & Customer Demographics")
 
     demographic_definitions = [
-        ("Acc. URL", "Link to social media account"),
+        ("URL", "Link to social media account"),
         ("Age", "Customer age group"),
         ("Gen", "Customer gender"),
         ("Cntry", "Customer country"),
@@ -326,13 +326,14 @@ def _fill_kpi_table(table: Any, values: list[tuple[str, str]]) -> None:
 
 def _fill_creator_table(table: Any, rows: list[dict[str, Any]]) -> None:
     _resize_table(table, len(rows))
-    headers = ["Acc. URL", "Fw", "Reach", "Like", "Comnt", "Shar", "Impre", "ERR", "ERF"]
+    headers = ["URL", "Fw", "Reach", "Like", "Comnt", "Shar", "Impre", "ERR", "ERF"]
     for cell, header in zip(table.rows[0].cells, headers):
         _replace_cell_text(cell, header)
     for row_idx, (row, data) in enumerate(zip(table.rows[1:], rows), start=1):
         engagement = to_float(data.get("total_engagement"))
+        profile_url = data.get("profile_url")
         values = [
-            f"Post {row_idx}",
+            f"Post {row_idx}" if profile_url else "NA",
             f"{int(to_float(data.get('followers'))):,}",
             f"{int(to_float(data.get('views'))):,}",
             f"{int(to_float(data.get('likes'))):,}",
@@ -342,17 +343,18 @@ def _fill_creator_table(table: Any, rows: list[dict[str, Any]]) -> None:
             f"{to_float(data.get('engagement_rate_by_views')):.2f}%",
             f"{to_float(data.get('engagement_rate_by_followers')):.2f}%",
         ]
-        _fill_data_row(row, values, data.get("profile_url"))
+        _fill_data_row(row, values, profile_url)
 
 
 def _fill_demographics_table(table: Any, rows: list[dict[str, Any]], currency: str) -> None:
     _resize_table(table, len(rows))
-    headers = ["Acc. URL", "Age", "Gen", "Cntry", "Fw", "NFw", "It Sold", f"Avg. Sell ({currency})", "SKU Or.", f"GMV ({currency})"]
+    headers = ["URL", "Age", "Gen", "Cntry", "Fw", "NFw", "It Sold", f"Avg. Sell ({currency})", "SKU Or.", f"GMV ({currency})"]
     for cell, header in zip(table.rows[0].cells, headers):
         _replace_cell_text(cell, header)
     for row_idx, (row, data) in enumerate(zip(table.rows[1:], rows), start=1):
+        profile_url = data.get("profile_url")
         values = [
-            f"Post {row_idx}",
+            f"Post {row_idx}" if profile_url else "NA",
             str(data.get("customer_age_group") or "-"),
             str(data.get("customer_gender") or "-"),
             str(data.get("country") or "-"),
@@ -363,7 +365,7 @@ def _fill_demographics_table(table: Any, rows: list[dict[str, Any]], currency: s
             f"{int(to_float(data.get('customer_order_count'))):,}",
             f"{to_float(data.get('total_gmv')):,.0f}",
         ]
-        _fill_data_row(row, values, data.get("profile_url"))
+        _fill_data_row(row, values, profile_url)
 
 
 def _fill_benchmark_table(table: Any, rows: list[list[str]]) -> None:

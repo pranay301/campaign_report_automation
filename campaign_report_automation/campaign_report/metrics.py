@@ -474,8 +474,6 @@ def promotion_report_url(promotion: dict[str, Any]) -> str:
             or promotion.get("connected_account_link")
             or promotion.get("profileUrl")
             or promotion.get("profile_url")
-            or promotion.get("jobUrl")
-            or promotion.get("job_url")
             or ""
         )
     return str(

@@ -32,7 +32,7 @@ def build_narratives(
     }
 
     narratives = {
-        "summary": summary_lines(performance, best_platform, best_format, best_metrics, currency),
+        "summary": summary_lines(performance, currency, benchmark_cfg),
         "why_performed_well": why_performed_well(overview["Name"], report_data),
         "benchmark_rows": benchmark_rows(performance, currency, config, benchmark_cfg),
         "key_takeaways": key_takeaways(report_data, config, benchmark_cfg),
@@ -95,22 +95,83 @@ def best_format_by_reach(report_data: dict[str, Any]) -> tuple[str, str, dict[st
     return best
 
 
-def summary_lines(performance: dict[str, Any], platform: str, promo_format: str, metrics: dict[str, Any], currency: str) -> list[str]:
-    lines = [
+def summary_lines(
+    performance: dict[str, Any],
+    currency: str,
+    benchmark_cfg: dict[str, tuple[float, float]],
+) -> list[str]:
+    label, value_text = best_metric_against_benchmark(
+        performance, currency, benchmark_cfg
+    )
+    return [
         (
-            "The campaign delivered strong results, achieving a total reach of "
-            f"{compact_number(performance['Total Reach'])} and an average Engagement Rate By Reach of "
-            f"{percent(performance['Engagement Rate By Reach'])}."
+            "The campaign delivered impressive results, achieving a total reach of "
+            f"{compact_number(performance['Total Reach'])} and an outstanding {label} of "
+            f"{value_text}—a clear indicator of strong audience engagement and connection."
         )
     ]
-    if metrics:
-        lines.append(
-            f"{platform} {promo_format} recorded {compact_number(metrics['Total Reach'])} reach "
-            f"with Engagement Rate By Reach {percent(metrics['Engagement Rate By Reach'])}."
+
+
+def best_metric_against_benchmark(
+    performance: dict[str, Any],
+    currency: str,
+    benchmark_cfg: dict[str, tuple[float, float]],
+) -> tuple[str, str]:
+    """Return the KPI performing best against the favorable benchmark boundary."""
+    candidates = [
+        (
+            "Cost Per Reach",
+            float(performance["Cost Per Reach (CPR)"]),
+            benchmark_cfg["cpr"],
+            False,
+            "money",
+        ),
+        (
+            "Cost Per Engagement",
+            float(performance["Cost Per Engagement (CPE)"]),
+            benchmark_cfg["cpe"],
+            False,
+            "money",
+        ),
+        (
+            "Avg. Engagement Rate By Reach",
+            float(performance["Engagement Rate By Reach"]),
+            benchmark_cfg["err"],
+            True,
+            "percent",
+        ),
+        (
+            "Avg. Engagement Rate By Followers",
+            float(performance["Engagement Rate By Follower"]),
+            benchmark_cfg["erf"],
+            True,
+            "percent",
+        ),
+    ]
+
+    ranked: list[tuple[float, int, str, float, str]] = []
+    for order, (label, value, benchmark, higher_is_better, value_type) in enumerate(candidates):
+        if not higher_is_better and value <= 0:
+            continue
+        favorable_boundary = benchmark[1] if higher_is_better else benchmark[0]
+        if favorable_boundary <= 0:
+            score = value if higher_is_better else 1 / value
+        else:
+            score = (
+                value / favorable_boundary
+                if higher_is_better
+                else favorable_boundary / value
+            )
+        ranked.append((score, -order, label, value, value_type))
+
+    if not ranked:
+        return "Avg. Engagement Rate By Reach", percent(
+            performance["Engagement Rate By Reach"]
         )
-    if performance["Cost Per Reach (CPR)"] > 0:
-        lines.append(f"Cost Per Reach closed at {money(performance['Cost Per Reach (CPR)'], currency, 2)}.")
-    return lines
+
+    _, _, label, value, value_type = max(ranked)
+    value_text = money(value, currency, 2) if value_type == "money" else percent(value)
+    return label, value_text
 
 
 def why_performed_well(campaign_name: str, report_data: dict[str, Any]) -> list[tuple[str, str]]:
@@ -335,9 +396,29 @@ def next_steps(report_data: dict[str, Any], config: ReportConfig) -> dict[str, A
 
 def metric_definitions() -> list[tuple[str, str]]:
     return [
-        ("Total Reach", "Total views across reported posts, including repeated views."),
-        ("Cost Per Reach (CPR)", "Total campaign spend divided by total views."),
-        ("Cost Per Engagement (CPE)", "Total campaign spend divided by total engagements."),
-        ("Average Influencers' Engagement Rate by Reach (ERR)", "Average of post-level engagement-rate-by-views values supplied in the source stats."),
-        ("Average Influencers' Engagement Rate by Follower (ERF)", "Average of post-level engagement-rate-by-followers values supplied in the source stats."),
+        (
+            "Total Reach",
+            "Represents the total number of views across all posts, including repeated views. "
+            "This metric reflects overall content exposure but does not count unique viewers.",
+        ),
+        (
+            "Cost Per Reach (CPR)",
+            "Total campaign spend divided by the number of views. Measures the efficiency "
+            "of budget allocation in driving visibility.",
+        ),
+        (
+            "Cost Per Engagement (CPE)",
+            "Total campaign spend divided by total engagements. Reflects the cost efficiency "
+            "of driving meaningful interactions.",
+        ),
+        (
+            "Average Influencers’ Engagement Rate by Reach (ERR)",
+            "The ratio of total engagement to total reach. Indicates how effectively content "
+            "captures viewers’ attention.",
+        ),
+        (
+            "Average Influencers’ Engagement Rate by Follower (ERF)",
+            "The ratio of total engagement to total influencer follower count at the time of "
+            "reporting. Measures content resonance relative to influencer audience size.",
+        ),
     ]

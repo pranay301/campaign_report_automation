@@ -206,17 +206,13 @@ def add_summary(doc: Document, lines: list[str]) -> None:
     set_cell_background(cell, BLUE)
     set_cell_margins(cell, top=220, bottom=220, left=260, right=260)
     clear_cell(cell)
-    for line in lines:
-        p = cell.add_paragraph()
+    for index, line in enumerate(lines):
+        p = cell.paragraphs[0] if index == 0 else cell.add_paragraph()
         p.paragraph_format.space_after = Pt(4)
-        p.paragraph_format.left_indent = Inches(0.2)
-        p.paragraph_format.first_line_indent = Inches(-0.2)
+        p.paragraph_format.left_indent = Inches(0)
+        p.paragraph_format.first_line_indent = Inches(0)
         p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        run = p.add_run("• ")
-        run.font.name = "Poppins"
-        run.font.size = Pt(11)
-        run.font.color.rgb = RGBColor(255, 255, 255)
-        run = p.add_run(line)
+        run = p.add_run(line.strip())
         run.font.name = "Poppins"
         run.font.size = Pt(11)
         run.font.color.rgb = RGBColor(255, 255, 255)
@@ -444,7 +440,7 @@ def add_livestream_gmv_table(doc: Document, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
     add_heading(doc, "TikTok Influencer GMV Sales & Customer Demographics", 14)
-    headers = ["Acc. URL", "Age", "Gen", "Cntry", "Fw (%)", "NFw (%)", "It Sold", "Avg. Sell", "SKU Or.", "GMV"]
+    headers = ["URL", "Age", "Gen", "Cntry", "Fw (%)", "NFw (%)", "It Sold", "Avg. Sell", "SKU Or.", "GMV"]
     table = doc.add_table(rows=1, cols=len(headers))
     table.autofit = False
     widths = [1.2, 0.7, 0.7, 0.8, 0.85, 0.85, 0.85, 1.0, 0.85, 1.0]
@@ -458,7 +454,7 @@ def add_livestream_gmv_table(doc: Document, rows: list[dict[str, Any]]) -> None:
     for row_idx, row_data in enumerate(rows, start=1):
         row = table.add_row()
         profile_url = str(row_data.get("profile_url") or row_data.get("jobUrl") or "")
-        post_label = f"Post {row_idx}"
+        post_label = f"Post {row_idx}" if profile_url else "NA"
         country = str(row_data.get("country") or "SG")
         age_group = str(row_data.get("customer_age_group") or "-")
         gender = str(row_data.get("customer_gender") or "-")
@@ -502,7 +498,7 @@ def add_influencer_table(doc: Document, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
     add_heading(doc, "Influencers' Performance", 14)
-    headers = ["Acc. URL", "Fw", "Reach", "Like", "Comment", "Shar", "Eng", "ERR(%)", "ERF(%)"]
+    headers = ["URL", "Fw", "Reach", "Like", "Comment", "Shar", "Eng", "ERR(%)", "ERF(%)"]
     table = doc.add_table(rows=1, cols=len(headers))
     table.autofit = False
     widths = [1.2, 0.85, 0.9, 0.85, 0.95, 0.85, 0.85, 0.85, 0.85]
@@ -516,7 +512,7 @@ def add_influencer_table(doc: Document, rows: list[dict[str, Any]]) -> None:
     for row_idx, row_data in enumerate(rows, start=1):
         row = table.add_row()
         profile_url = str(row_data.get("profile_url") or row_data.get("jobUrl") or "")
-        post_label = f"Post {row_idx}"
+        post_label = f"Post {row_idx}" if profile_url else "NA"
         followers = int(to_float(row_data.get("followers", 0)))
         views = int(to_float(row_data.get("views", 0)))
         likes = int(to_float(row_data.get("likes", 0)))
@@ -582,8 +578,8 @@ def add_cross_post_influencer_table(doc: Document, rows: list[dict[str, Any]]) -
             if post_type == "sub"
             else f"Post {row_idx}"
         )
-        link_url = str(row_data.get("jobUrl") or row_data.get("profile_url") or "")
-        label = fallback_label
+        link_url = str(row_data.get("jobUrl") or "")
+        label = fallback_label if link_url else "NA"
         values = [
             label,
             f"{int(to_float(row_data.get('followers', 0))):,}",
@@ -616,6 +612,9 @@ def add_metric_legend(doc: Document) -> None:
         ("URL", "Link to social media post"),
         ("Fw", "Followers"),
         ("Reach", "Total Views"),
+        ("Like", "Total Likes"),
+        ("Comment", "Total Comments"),
+        ("Share", "Total Shares"),
         ("Eng", "Total Engagement"),
         ("ERR(%)", "Engagement Rate By Reach"),
         ("ERF(%)", "Engagement Rate By Followers"),
@@ -720,13 +719,19 @@ def add_metric_definitions(doc: Document, definitions: list[tuple[str, str]]) ->
     for idx, (term, definition) in enumerate(definitions, start=1):
         p = doc.add_paragraph()
         p.paragraph_format.left_indent = Inches(0.25)
-        p.add_run(f"{idx}.   ")
+        number_run = p.add_run(f"{idx}.   ")
+        number_run.font.name = "Poppins"
+        number_run.font.size = Pt(10)
         term_run = p.add_run(term)
         term_run.bold = True
         term_run.font.name = "Poppins"
+        term_run.font.size = Pt(10)
         body = doc.add_paragraph()
         body.paragraph_format.left_indent = Inches(0.55)
-        body.add_run(definition)
+        body_run = body.add_run(definition)
+        body_run.bold = True
+        body_run.font.name = "Poppins"
+        body_run.font.size = Pt(10)
 
 
 def add_bullet(doc: Document, text: str) -> None:

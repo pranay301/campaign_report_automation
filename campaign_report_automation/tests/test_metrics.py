@@ -6,6 +6,7 @@ from pathlib import Path
 from campaign_report.config import load_config
 from campaign_report.data_sources import FixtureDataSource
 from campaign_report.metrics import build_report_data, join_display, promotion_report_url
+from campaign_report.narratives import best_metric_against_benchmark, build_narratives
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,6 +24,51 @@ class MetricsTest(unittest.TestCase):
         self.assertAlmostEqual(perf["Engagement Rate By Reach"], 7.93)
         self.assertAlmostEqual(perf["Engagement Rate By Follower"], 1.18)
         self.assertAlmostEqual(perf["Amount Spent"], 5000)
+
+    def test_summary_uses_metric_that_performs_best_against_benchmark(self) -> None:
+        data = build_report_data(self.source, "BBAG08", self.config)
+        narratives = build_narratives(data, self.config, use_ai=False)
+
+        self.assertEqual(
+            narratives["summary"],
+            [
+                "The campaign delivered impressive results, achieving a total reach of "
+                "31.4K and an outstanding Cost Per Reach of SGD 0.16—a clear indicator "
+                "of strong audience engagement and connection."
+            ],
+        )
+
+    def test_best_summary_metric_can_select_each_supported_kpi(self) -> None:
+        benchmarks = {
+            "err": (3.0, 8.0),
+            "erf": (0.5, 1.5),
+            "cpe": (1.5, 2.0),
+            "cpr": (0.2, 0.3),
+        }
+        base = {
+            "Cost Per Reach (CPR)": 0.3,
+            "Cost Per Engagement (CPE)": 2.0,
+            "Engagement Rate By Reach": 3.0,
+            "Engagement Rate By Follower": 0.5,
+        }
+        cases = [
+            ("Cost Per Reach (CPR)", 0.1, "Cost Per Reach"),
+            ("Cost Per Engagement (CPE)", 0.5, "Cost Per Engagement"),
+            ("Engagement Rate By Reach", 16.0, "Avg. Engagement Rate By Reach"),
+            (
+                "Engagement Rate By Follower",
+                3.0,
+                "Avg. Engagement Rate By Followers",
+            ),
+        ]
+
+        for metric, value, expected_label in cases:
+            performance = dict(base)
+            performance[metric] = value
+            label, _ = best_metric_against_benchmark(
+                performance, "SGD", benchmarks
+            )
+            self.assertEqual(label, expected_label)
 
     def test_influencer_rows_use_per_promotion_metrics_and_submitted_job_urls(self) -> None:
         first_stat = self.source.data["promotional_stats"][0]
@@ -82,6 +128,21 @@ class MetricsTest(unittest.TestCase):
         self.assertEqual(rows[0]["profile_url"], "https://instagram.com/story_creator")
         self.assertEqual(rows[0]["creator_username"], "story_creator")
         self.assertEqual(rows[1]["profile_url"], reel["jobUrl"])
+
+    def test_missing_preferred_url_does_not_fall_back_to_another_url_type(self) -> None:
+        story = {
+            "promoPlatform": "Instagram",
+            "promoFormat": "Stories",
+            "jobUrl": "https://example.com/story-post",
+        }
+        reel = {
+            "promoPlatform": "Instagram",
+            "promoFormat": "Reels",
+            "connectedAccountLink": "https://instagram.com/reel_creator",
+        }
+
+        self.assertEqual(promotion_report_url(story), "")
+        self.assertEqual(promotion_report_url(reel), "")
 
     def test_tiktok_livestream_uses_connected_account_url(self) -> None:
         promotion = {

@@ -13,12 +13,76 @@ from campaign_report.config import load_config
 from campaign_report.data_sources import FixtureDataSource, find_tiktok_livestream_csv
 from campaign_report.formatting import compact_number
 from campaign_report.metrics import build_report_data
-from campaign_report.report_docx import generate_docx
+from campaign_report.report_docx import (
+    add_metric_definitions,
+    add_metric_legend,
+    add_summary,
+    generate_docx,
+)
+from campaign_report.narratives import metric_definitions
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReportGenerationTest(unittest.TestCase):
+    def test_reference_metric_definitions_use_requested_text_and_font(self) -> None:
+        doc = Document()
+        definitions = metric_definitions()
+        add_metric_definitions(doc, definitions)
+
+        self.assertEqual(
+            definitions[0][1],
+            "Represents the total number of views across all posts, including repeated views. "
+            "This metric reflects overall content exposure but does not count unique viewers.",
+        )
+        definition_paragraphs = doc.paragraphs[1:]
+        for paragraph in definition_paragraphs:
+            for run in paragraph.runs:
+                self.assertEqual(run.font.name, "Poppins")
+                self.assertEqual(run.font.size.pt, 10)
+
+    def test_influencer_metric_definitions_include_interaction_counts(self) -> None:
+        doc = Document()
+        add_metric_legend(doc)
+
+        definitions = [paragraph.text for paragraph in doc.paragraphs[1:]]
+        self.assertEqual(
+            definitions,
+            [
+                "1.   URL: Link to social media post",
+                "2.   Fw: Followers",
+                "3.   Reach: Total Views",
+                "4.   Like: Total Likes",
+                "5.   Comment: Total Comments",
+                "6.   Share: Total Shares",
+                "7.   Eng: Total Engagement",
+                "8.   ERR(%): Engagement Rate By Reach",
+                "9.   ERF(%): Engagement Rate By Followers",
+            ],
+        )
+
+    def test_missing_influencer_url_is_rendered_as_plain_na(self) -> None:
+        doc = Document()
+        from campaign_report.report_docx import add_influencer_table
+
+        add_influencer_table(
+            doc,
+            [{"followers": 10, "views": 20, "total_engagement": 2}],
+        )
+
+        url_cell = doc.tables[0].cell(1, 0)
+        self.assertEqual(url_cell.text, "NA")
+        self.assertFalse(url_cell._tc.xpath(".//w:hyperlink"))
+
+    def test_summary_paragraph_has_no_leading_whitespace_or_bullet(self) -> None:
+        doc = Document()
+        add_summary(doc, ["  The campaign delivered impressive results."])
+
+        paragraph = doc.tables[0].cell(0, 0).paragraphs[0]
+        self.assertEqual(paragraph.text, "The campaign delivered impressive results.")
+        self.assertEqual(paragraph.paragraph_format.left_indent.inches, 0)
+        self.assertEqual(paragraph.paragraph_format.first_line_indent.inches, 0)
+
     def assert_table_centered_between_margins(self, doc, table) -> None:
         section = doc.sections[0]
         expected_width = int(

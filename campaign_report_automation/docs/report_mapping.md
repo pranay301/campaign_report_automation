@@ -7,7 +7,7 @@ Reference inspected: `/Users/pratyushsinha/Documents/notebook/(BBAG08)-TOTO Mid-
 | Report element | Source data | Formula or rule |
 |---|---|---|
 | Campaign title | Static label | `Campaign Report` |
-| Summary callout | Campaign performance + top platform/format | Deterministic text from total reach, average ERR, CPR, and highest-reach platform/format |
+| Summary callout | Campaign performance + configured benchmarks | Always includes total reach; the second highlighted KPI is the best-performing of CPR, CPE, average ERR, and average ERF relative to the favorable edge of its benchmark range |
 | Campaign Overview | `campaigns`, eligible `promotions` | Goal from `campaigns.goal.type`; platforms/formats from eligible promotions; total budget from `campaigns.localCurrencyBudget` for non-livestream campaigns; unique influencers from distinct `influencerId`; content count from eligible promotions |
 | Performance Metrics tiles | Latest `promotional_stats`, eligible `promotions` | Total reach = sum latest `views`; total engagement = sum latest `engagement`; ERR/ERF = average of supplied post-level rates; CPR = spend / reach; CPE = spend / engagement |
 | Platform Performance Breakdown | Eligible promotions grouped by `promoPlatform` + `promoFormat` | Same calculations as campaign metrics, grouped by platform and format |
