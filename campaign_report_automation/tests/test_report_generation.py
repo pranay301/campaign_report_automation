@@ -41,7 +41,7 @@ class ReportGenerationTest(unittest.TestCase):
                 self.assertEqual(run.font.name, "Poppins")
                 self.assertEqual(run.font.size.pt, 10)
 
-    def test_influencer_metric_definitions_include_interaction_counts(self) -> None:
+    def test_non_livestream_influencer_metrics_omit_interaction_counts(self) -> None:
         doc = Document()
         add_metric_legend(doc)
 
@@ -52,14 +52,20 @@ class ReportGenerationTest(unittest.TestCase):
                 "1.   URL: Link to social media post",
                 "2.   Fw: Followers",
                 "3.   Reach: Total Views",
-                "4.   Like: Total Likes",
-                "5.   Comment: Total Comments",
-                "6.   Share: Total Shares",
-                "7.   Eng: Total Engagement",
-                "8.   ERR(%): Engagement Rate By Reach",
-                "9.   ERF(%): Engagement Rate By Followers",
+                "4.   Eng: Total Engagement",
+                "5.   ERR(%): Engagement Rate By Reach",
+                "6.   ERF(%): Engagement Rate By Followers",
             ],
         )
+
+    def test_livestream_influencer_metrics_include_interaction_counts(self) -> None:
+        doc = Document()
+        add_metric_legend(doc, is_livestream=True)
+
+        definitions = [paragraph.text for paragraph in doc.paragraphs[1:]]
+        self.assertIn("4.   Like: Total Likes", definitions)
+        self.assertIn("5.   Comment: Total Comments", definitions)
+        self.assertIn("6.   Share: Total Shares", definitions)
 
     def test_missing_influencer_url_is_rendered_as_plain_na(self) -> None:
         doc = Document()
@@ -73,6 +79,33 @@ class ReportGenerationTest(unittest.TestCase):
         url_cell = doc.tables[0].cell(1, 0)
         self.assertEqual(url_cell.text, "NA")
         self.assertFalse(url_cell._tc.xpath(".//w:hyperlink"))
+
+    def test_non_livestream_influencer_table_omits_interaction_columns(self) -> None:
+        doc = Document()
+        from campaign_report.report_docx import add_influencer_table
+
+        add_influencer_table(doc, [{"followers": 10, "views": 20}])
+
+        headers = [cell.text for cell in doc.tables[0].rows[0].cells]
+        self.assertEqual(headers, ["URL", "Fw", "Reach", "Eng", "ERR(%)", "ERF(%)"])
+
+    def test_livestream_influencer_table_keeps_interaction_columns(self) -> None:
+        doc = Document()
+        from campaign_report.report_docx import add_influencer_table
+
+        add_influencer_table(
+            doc,
+            [{"followers": 10, "views": 20}],
+            is_livestream=True,
+        )
+
+        headers = [cell.text for cell in doc.tables[0].rows[0].cells]
+        self.assertEqual(
+            headers,
+            ["URL", "Fw", "Reach", "Like", "Comment", "Shar", "Eng", "ERR(%)", "ERF(%)"],
+        )
+        self.assertNotIn("%", doc.tables[0].cell(1, 7).text)
+        self.assertNotIn("%", doc.tables[0].cell(1, 8).text)
 
     def test_summary_paragraph_has_no_leading_whitespace_or_bullet(self) -> None:
         doc = Document()
@@ -163,12 +196,12 @@ class ReportGenerationTest(unittest.TestCase):
             self.assertTrue(out.exists())
             self.assertGreater(out.stat().st_size, 10000)
             doc = Document(out)
-            influencer_table = next(table for table in doc.tables if len(table.columns) == 9)
+            influencer_table = next(table for table in doc.tables if len(table.columns) == 6)
             self.assert_table_centered_between_margins(doc, influencer_table)
             first_data_row = influencer_table.rows[1]
             self.assertEqual(first_data_row.cells[0].text, "Post 1")
             self.assertEqual(first_data_row.cells[2].text, "10322")
-            self.assertEqual(first_data_row.cells[6].text, "435")
+            self.assertEqual(first_data_row.cells[3].text, "435")
             hyperlink = first_data_row.cells[0]._tc.xpath(".//w:hyperlink")[0]
             relationship_id = hyperlink.get(qn("r:id"))
             self.assertEqual(
@@ -233,9 +266,11 @@ class ReportGenerationTest(unittest.TestCase):
                 table
                 for table in doc.tables
                 if [cell.text for cell in table.rows[0].cells]
-                == ["URL", "Fw", "Reach", "Eng", "ERR (%)", "ERF (%)"]
+                == ["URL", "Fw", "Reach", "Eng", "ERR(%)", "ERF(%)"]
             ]
             self.assertEqual(len(creator_tables), 1)
+            self.assertNotIn("%", creator_tables[0].cell(1, 4).text)
+            self.assertNotIn("%", creator_tables[0].cell(1, 5).text)
             labels = [row.cells[0].text for row in creator_tables[0].rows[1:]]
             self.assertTrue(any(label.startswith("Cross-Post") for label in labels))
             self.assertTrue(any(label.startswith("Sub-Post") for label in labels))

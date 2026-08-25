@@ -113,8 +113,12 @@ def generate_docx(
     if is_cross_post_campaign:
         add_cross_post_influencer_table(doc, report_data["Influencers-wise Performance"])
     else:
-        add_influencer_table(doc, report_data["Influencers-wise Performance"])
-    add_metric_legend(doc)
+        add_influencer_table(
+            doc,
+            report_data["Influencers-wise Performance"],
+            is_livestream=is_livestream,
+        )
+    add_metric_legend(doc, is_livestream=is_livestream)
     doc.add_page_break()
     add_benchmark_table(doc, narratives["benchmark_rows"])
     add_takeaways(doc, narratives["key_takeaways"])
@@ -494,14 +498,26 @@ def add_livestream_gmv_table(doc: Document, rows: list[dict[str, Any]]) -> None:
     doc.add_paragraph()
 
 
-def add_influencer_table(doc: Document, rows: list[dict[str, Any]]) -> None:
+def add_influencer_table(
+    doc: Document,
+    rows: list[dict[str, Any]],
+    *,
+    is_livestream: bool = False,
+) -> None:
     if not rows:
         return
     add_heading(doc, "Influencers' Performance", 14)
-    headers = ["URL", "Fw", "Reach", "Like", "Comment", "Shar", "Eng", "ERR(%)", "ERF(%)"]
+    headers = ["URL", "Fw", "Reach"]
+    if is_livestream:
+        headers.extend(["Like", "Comment", "Shar"])
+    headers.extend(["Eng", "ERR(%)", "ERF(%)"])
     table = doc.add_table(rows=1, cols=len(headers))
     table.autofit = False
-    widths = [1.2, 0.85, 0.9, 0.85, 0.95, 0.85, 0.85, 0.85, 0.85]
+    widths = (
+        [1.2, 0.85, 0.9, 0.85, 0.95, 0.85, 0.85, 0.85, 0.85]
+        if is_livestream
+        else [1.5, 1.0, 1.0, 1.0, 1.0, 1.0]
+    )
     center_table_on_page(table, doc.sections[0], widths)
     for idx, header in enumerate(headers):
         cell = table.rows[0].cells[idx]
@@ -522,17 +538,16 @@ def add_influencer_table(doc: Document, rows: list[dict[str, Any]]) -> None:
         err_percentage = round(to_float(row_data.get("engagement_rate_by_views", 0)), 2)
         erf_percentage = round(to_float(row_data.get("engagement_rate_by_followers", 0)), 2)
         
-        values = [
-            post_label,
-            followers,
-            views,
-            likes,
-            comments,
-            shares,
-            total_engagement,
-            f"{err_percentage}%",
-            f"{erf_percentage}%",
-        ]
+        values = [post_label, followers, views]
+        if is_livestream:
+            values.extend([likes, comments, shares])
+        values.extend(
+            [
+                total_engagement,
+                str(err_percentage),
+                str(erf_percentage),
+            ]
+        )
         for col_idx, value in enumerate(values):
             cell = row.cells[col_idx]
             if row_idx % 2 == 1:
@@ -554,7 +569,7 @@ def add_cross_post_influencer_table(doc: Document, rows: list[dict[str, Any]]) -
     if not rows:
         return
     add_heading(doc, "Influencers' Performance", 14)
-    headers = ["URL", "Fw", "Reach", "Eng", "ERR (%)", "ERF (%)"]
+    headers = ["URL", "Fw", "Reach", "Eng", "ERR(%)", "ERF(%)"]
     widths = [1.5, 1.0, 1.0, 1.0, 1.0, 1.0]
     table = doc.add_table(rows=1, cols=len(headers))
     table.autofit = False
@@ -606,19 +621,28 @@ def add_cross_post_influencer_table(doc: Document, rows: list[dict[str, Any]]) -
     doc.add_paragraph()
 
 
-def add_metric_legend(doc: Document) -> None:
+def add_metric_legend(doc: Document, *, is_livestream: bool = False) -> None:
     add_heading(doc, "Metrics:", 14)
     items = [
         ("URL", "Link to social media post"),
         ("Fw", "Followers"),
         ("Reach", "Total Views"),
-        ("Like", "Total Likes"),
-        ("Comment", "Total Comments"),
-        ("Share", "Total Shares"),
-        ("Eng", "Total Engagement"),
-        ("ERR(%)", "Engagement Rate By Reach"),
-        ("ERF(%)", "Engagement Rate By Followers"),
     ]
+    if is_livestream:
+        items.extend(
+            [
+                ("Like", "Total Likes"),
+                ("Comment", "Total Comments"),
+                ("Share", "Total Shares"),
+            ]
+        )
+    items.extend(
+        [
+            ("Eng", "Total Engagement"),
+            ("ERR(%)", "Engagement Rate By Reach"),
+            ("ERF(%)", "Engagement Rate By Followers"),
+        ]
+    )
     for idx, (label, body) in enumerate(items, start=1):
         p = doc.add_paragraph()
         p.paragraph_format.left_indent = Inches(0.25)

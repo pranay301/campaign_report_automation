@@ -326,7 +326,7 @@ def _fill_kpi_table(table: Any, values: list[tuple[str, str]]) -> None:
 
 def _fill_creator_table(table: Any, rows: list[dict[str, Any]]) -> None:
     _resize_table(table, len(rows))
-    headers = ["URL", "Fw", "Reach", "Like", "Comnt", "Shar", "Impre", "ERR", "ERF"]
+    headers = ["URL", "Fw", "Reach", "Like", "Comnt", "Shar", "Impre", "ERR(%)", "ERF(%)"]
     for cell, header in zip(table.rows[0].cells, headers):
         _replace_cell_text(cell, header)
     for row_idx, (row, data) in enumerate(zip(table.rows[1:], rows), start=1):
@@ -340,8 +340,8 @@ def _fill_creator_table(table: Any, rows: list[dict[str, Any]]) -> None:
             f"{int(to_float(data.get('comments'))):,}",
             f"{int(to_float(data.get('shares'))):,}",
             f"{int(to_float(data.get('live_impressions'))):,}",
-            f"{to_float(data.get('engagement_rate_by_views')):.2f}%",
-            f"{to_float(data.get('engagement_rate_by_followers')):.2f}%",
+            f"{to_float(data.get('engagement_rate_by_views')):.2f}",
+            f"{to_float(data.get('engagement_rate_by_followers')):.2f}",
         ]
         _fill_data_row(row, values, profile_url)
 
