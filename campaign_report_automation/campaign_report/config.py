@@ -27,7 +27,6 @@ class ReportConfig:
     projection_reach_multiplier: tuple[float, float]
     projection_engagement_multiplier: tuple[float, float]
 
-# test
 def load_config(path: str | Path | None = None) -> ReportConfig:
     if path is None:
         path = Path(__file__).resolve().parents[1] / "config" / "report_config.json"
