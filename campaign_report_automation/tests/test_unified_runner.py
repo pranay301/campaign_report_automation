@@ -6,7 +6,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from campaign_report.config import load_config
-from campaign_report.data_sources import FixtureDataSource, MergedDataSource
+from campaign_report.data_sources import (
+    OUT_OF_PLATFORM_FIELDS,
+    FixtureDataSource,
+    MergedDataSource,
+)
 from campaign_report.metrics import build_report_data
 from generate_report import (
     DEFAULT_REPORTS_DIR,
@@ -161,6 +165,82 @@ class UnifiedRunnerTest(unittest.TestCase):
                 [{"campaign_reference": "BBAG08"}],
                 "BBAG08",
                 self.campaign["_id"],
+            )
+
+    def test_minimal_out_of_platform_rows_generate_missing_metadata(self) -> None:
+        rows = [
+            {
+                "campaign_reference": "BBAG08",
+                "promo_format": "Video",
+                "promotion_type": "single",
+                "earnings": 100,
+                "job_title": "Creator product demonstration",
+                "job_url": "https://www.tiktok.com/@outside_creator/video/1001",
+                "followers": 5000,
+                "views": 100,
+                "engagement": 10,
+                "engagement_rate_by_followers": 0.2,
+                "engagement_rate_by_views": 10,
+            },
+            {
+                "campaign_reference": "BBAG08",
+                "promo_format": "Story",
+                "promotion_type": "single",
+                "earnings": 50,
+                "job_title": "Creator follow-up story",
+                "job_url": "https://www.tiktok.com/@outside_creator/video/1002",
+                "followers": 5000,
+                "views": 200,
+                "engagement": 20,
+                "engagement_rate_by_followers": 0.4,
+                "engagement_rate_by_views": 10,
+            },
+        ]
+
+        merged = MergedDataSource(
+            self.source, rows, "BBAG08", self.campaign["_id"]
+        )
+        report = build_report_data(merged, "BBAG08", self.config)
+
+        first, second = merged.sheet_promotions
+        self.assertEqual(tuple(rows[0]), OUT_OF_PLATFORM_FIELDS)
+        self.assertEqual(first["status"], "Payment Success")
+        self.assertEqual(first["promoPlatform"], "TikTok")
+        self.assertEqual(first["influencerId"], "tiktok:@outside_creator")
+        self.assertEqual(first["influencerId"], second["influencerId"])
+        self.assertNotEqual(first["_id"], second["_id"])
+        self.assertEqual(report["Campaign Overview"]["Pieces of Content Submitted"], 12)
+        self.assertEqual(report["Campaign Overview"]["Unique Influencers Activated"], 11)
+        self.assertEqual(report["Campaign Performance"]["Total Reach"], 31671)
+        self.assertIn("Story", report["Format-wise Performance"]["TikTok"])
+
+    def test_out_of_platform_rejects_duplicate_creator_format(self) -> None:
+        base_row = {
+            "campaign_reference": "BBAG08",
+            "promo_format": "Video",
+            "promotion_type": "single",
+            "earnings": 100,
+            "job_title": "Creator product demonstration",
+            "followers": 5000,
+            "views": 100,
+            "engagement": 10,
+            "engagement_rate_by_followers": 0.2,
+            "engagement_rate_by_views": 10,
+        }
+        rows = [
+            {
+                **base_row,
+                "job_url": "https://www.tiktok.com/@outside_creator/video/1001",
+            },
+            {
+                **base_row,
+                "job_url": "https://www.tiktok.com/@outside_creator/video/1002",
+            },
+        ]
+
+        with self.assertRaisesRegex(ValueError, "only one job per format"):
+            MergedDataSource(
+                self.source, rows, "BBAG08", self.campaign["_id"]
             )
 
     def test_livestream_sheet_keeps_database_campaign_metadata(self) -> None:

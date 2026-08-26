@@ -110,16 +110,12 @@ Template filename and location:
 D:\Power BI_Python\campaign_report_automation\campaign_report_automation\templates\out_of_platform_promotions_template.xlsx
 ```
 
-Use the `Out-of-Platform Data` worksheet and add one row per promotion. These
-columns are required:
+Use the `data` worksheet and add one row per promotion. These columns are
+required:
 
 | Field | Description |
 | --- | --- |
 | `campaign_reference` | Campaign reference entered in the runner; must match exactly |
-| `promotion_id` | Unique ID not already used by a database promotion |
-| `status` | Eligible promotion status, such as `Payment Success` |
-| `influencer_id` | Unique creator/influencer identifier |
-| `platform` | Instagram, TikTok, YouTube, Facebook, or Twitch |
 | `promo_format` | Video, Reel, Image, Carousel, Livestream, Story, Checkin, or Short |
 | `promotion_type` | `single`, `cross-post`, or `sub` |
 | `earnings` | Creator cost/spend as a non-negative number |
@@ -130,8 +126,14 @@ columns are required:
 | `engagement` | Total engagement count |
 | `engagement_rate_by_followers` | Percentage value, for example `2.5` for 2.5% |
 | `engagement_rate_by_views` | Percentage value, for example `8.4` for 8.4% |
-| `promotional_impact_score` | Promotional impact score |
-| `collected_at` | Metric collection date in `YYYY-MM-DD` format |
+
+For every imported row, the generator sets `status` to `Payment Success`,
+infers the platform from `job_url`, and creates stable promotion and influencer
+identifiers when none are supplied. Instagram, TikTok, YouTube, Facebook, and
+Twitch content URLs are supported. Promotional impact defaults to zero and the
+collection date remains blank. An influencer can submit only one job per format;
+each platform/format row remains a separate promotion and contributes to overall
+campaign performance.
 
 For a Google Sheet, download/export the completed sheet as XLSX or CSV and run:
 

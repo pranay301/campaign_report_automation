@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import os
 import re
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 PLATFORM_DISPLAY_NAMES = {
     "instagram": "Instagram",
@@ -19,10 +21,6 @@ PLATFORM_DISPLAY_NAMES = {
 
 OUT_OF_PLATFORM_FIELDS = (
     "campaign_reference",
-    "promotion_id",
-    "status",
-    "influencer_id",
-    "platform",
     "promo_format",
     "promotion_type",
     "earnings",
@@ -33,9 +31,71 @@ OUT_OF_PLATFORM_FIELDS = (
     "engagement",
     "engagement_rate_by_followers",
     "engagement_rate_by_views",
-    "promotional_impact_score",
-    "collected_at",
 )
+
+
+def _generated_out_of_platform_id(prefix: str, *values: Any) -> str:
+    source = "|".join(str(value or "").strip().casefold() for value in values)
+    digest = hashlib.sha256(source.encode("utf-8")).hexdigest()[:16]
+    return f"{prefix}-{digest}"
+
+
+def infer_platform_from_url(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    parsed = urlparse(text if "://" in text else f"https://{text}")
+    hostname = str(parsed.hostname or "").casefold()
+    domain_platforms = (
+        (("instagram.com",), "Instagram"),
+        (("tiktok.com",), "TikTok"),
+        (("youtube.com", "youtu.be"), "YouTube"),
+        (("facebook.com", "fb.watch"), "Facebook"),
+        (("twitch.tv",), "Twitch"),
+    )
+    for domains, platform in domain_platforms:
+        if any(hostname == domain or hostname.endswith(f".{domain}") for domain in domains):
+            return platform
+    return ""
+
+
+def creator_identifier_from_url(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    parsed = urlparse(text if "://" in text else f"https://{text}")
+    platform = infer_platform_from_url(text)
+    parts = [part for part in parsed.path.split("/") if part]
+    if not parts:
+        return ""
+
+    first = parts[0].strip()
+    if platform == "TikTok" and first.startswith("@"):
+        return f"tiktok:{first.casefold()}"
+    if platform == "Instagram" and first.casefold() not in {
+        "p",
+        "reel",
+        "reels",
+        "stories",
+        "tv",
+    }:
+        return f"instagram:{first.casefold()}"
+    if platform == "YouTube":
+        if first.startswith("@"):
+            return f"youtube:{first.casefold()}"
+        if first.casefold() in {"channel", "user", "c"} and len(parts) > 1:
+            return f"youtube:{parts[1].casefold()}"
+    if platform == "Facebook" and first.casefold() not in {
+        "watch",
+        "reel",
+        "share",
+        "photo",
+        "permalink.php",
+    }:
+        return f"facebook:{first.casefold()}"
+    if platform == "Twitch":
+        return f"twitch:{first.casefold()}"
+    return ""
 
 
 def _pick_first(mapping: dict[str, Any], *keys: str) -> Any:
@@ -210,13 +270,43 @@ def normalize_google_sheet_rows(rows: list[dict[str, Any]], campaign_id: Any) ->
         else:
             continue
 
-        promotion_id = _pick_first(row_map, "promotionId", "promotion_id", "_id", "promotionID", "postId", "post_id")
-        if promotion_id is None:
-            continue
-
-        platform = _normalize_platform(_pick_first(row_map, "promoPlatform", "platform", "socialPlatform"))
+        job_url = _pick_first(row_map, "jobUrl", "job_url", "url", "postUrl", "profile_url")
         promo_format = _normalize_promo_format(_pick_first(row_map, "promoFormat", "promo_format", "format", "contentFormat", "content_type"))
-        influencer_id = _pick_first(row_map, "influencerId", "influencer_id", "creatorId", "creator_id")
+        promotion_id = _pick_first(
+            row_map,
+            "promotionId",
+            "promotion_id",
+            "_id",
+            "promotionID",
+            "postId",
+            "post_id",
+        ) or _generated_out_of_platform_id(
+            "out-of-platform-promotion",
+            campaign_value,
+            promo_format,
+            job_url,
+        )
+        platform = _normalize_platform(
+            _pick_first(row_map, "promoPlatform", "platform", "socialPlatform")
+            or infer_platform_from_url(job_url)
+        )
+        if not platform:
+            raise ValueError(
+                "Could not infer an out-of-platform promotion's platform from "
+                f"job_url {job_url!r}. Use an Instagram, TikTok, YouTube, "
+                "Facebook, or Twitch content URL."
+            )
+        influencer_id = _pick_first(
+            row_map,
+            "influencerId",
+            "influencer_id",
+            "creatorId",
+            "creator_id",
+        ) or creator_identifier_from_url(job_url)
+        if not influencer_id:
+            influencer_id = _generated_out_of_platform_id(
+                "out-of-platform-creator", campaign_value, job_url
+            )
         followers_value = _pick_first(row_map, "followers", "followersCount", "followerCount")
 
         promo = {
@@ -229,7 +319,7 @@ def normalize_google_sheet_rows(rows: list[dict[str, Any]], campaign_id: Any) ->
             "type": _pick_first(row_map, "type", "promotion_type", "promotionType") or "single",
             "earnings": _pick_first(row_map, "earnings", "earningAmount", "campaign_budget") or 0,
             "jobTitle": _pick_first(row_map, "jobTitle", "job_title", "title", "creator_name"),
-            "jobUrl": _pick_first(row_map, "jobUrl", "job_url", "url", "postUrl", "profile_url"),
+            "jobUrl": job_url,
             "connectedAccountLink": _pick_first(
                 row_map,
                 "connectedAccountLink",
@@ -402,7 +492,18 @@ class MergedDataSource(DataSource):
                 "No out-of-platform rows matched campaign_reference "
                 f"'{campaign_reference}'. Update the template and try again."
             )
+        seen_creator_formats: set[tuple[str, str]] = set()
         for promotion in promotions:
+            creator_format = (
+                str(promotion.get("influencerId") or "").casefold(),
+                str(promotion.get("promoFormat") or "").casefold(),
+            )
+            if creator_format in seen_creator_formats:
+                raise ValueError(
+                    "An out-of-platform influencer can submit only one job per "
+                    f"format; duplicate detected for {promotion.get('promoFormat')!r}."
+                )
+            seen_creator_formats.add(creator_format)
             promotion["campaignId"] = campaign_object_id
         self.sheet_promotions = promotions
         self.sheet_stats = stats
