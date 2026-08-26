@@ -163,8 +163,16 @@ def _build_prompt(report_data: dict[str, Any], is_livestream: bool) -> str:
         "include the recommendation table."
         if is_livestream
         else (
-            "Return exactly 5 recommendation rows. Each row must contain a distinct strategy "
-            "pillar, a specific next-campaign action, and evidence-based reasoning."
+            "Return exactly 5 recommendation objects using these strategy pillars exactly once "
+            "each: Content Hooks, Storytelling, Product Demonstration, Engagement / CTA, and "
+            "Content Diversification. Each recommendation and its reasoning must be concise and "
+            "based completely and exclusively on signals visible in the supplied job titles. Ignore "
+            "campaign_overview, campaign_performance, format_performance, and reporting_currency "
+            "when writing recommendations. Build on content strengths already present and identify "
+            "realistic ways to make future creator content stronger. Do not introduce unrelated "
+            "platforms, trends, formats, audiences, or strategies. If a pillar has limited evidence, "
+            "give a cautious recommendation that develops the closest visible content signal "
+            "without inventing a new one."
         )
     )
     return (
@@ -176,23 +184,57 @@ def _build_prompt(report_data: dict[str, Any], is_livestream: bool) -> str:
         "audience demographics, creator behavior, causation, or performance figures. Clearly frame "
         "creative-theme conclusions as interpretations of the supplied job titles.\n\n"
         "Output requirements:\n"
-        "1. why_performed_well: exactly 6 points. Each point needs a concise insight heading and "
-        "a 1-2 sentence explanation grounded primarily in job-title themes, with metrics used only "
-        "when they support the claim.\n"
-        "2. key_takeaways: exactly 6 points. Combine campaign performance with job-title themes. "
-        "Include meaningful reach, engagement, cost, platform/format, or commerce evidence where available.\n"
-        "3. what_you_did_best: exactly 5 distinct one-line points, each no more than 30 words, "
-        "highlighting what the campaign creators executed best to produce the observed results.\n"
+        "1. why_performed_well: return exactly 6 objects, each with a concise heading and a "
+        "1-2 sentence body. Analyze all supplied job titles collectively and explain why the "
+        "campaign content was effective from a content perspective. Select only the six strongest, "
+        "most relevant drivers genuinely supported by the supplied content. Consider, only when "
+        "supported: relatable problem-to-solution storytelling; authentic creator experiences or "
+        "personal recommendations; clear product or service benefits; lifestyle and audience "
+        "relevance; audience needs or pain points; educational value; strong hooks; demonstrations "
+        "and practical use cases; emotional or aspirational appeal; offers or urgency; calls to "
+        "action; brand-creator alignment; consistent messaging; varied but complementary creator "
+        "storytelling; local or contextual relevance; and relevant selling points such as "
+        "convenience, affordability, functionality, sustainability, or aesthetics. Base every "
+        "point only on signals visible in the supplied job titles. Do not use campaign metrics as "
+        "evidence for this section, and do not invent results, audience reactions, demographics, "
+        "conversions, creator behavior, or causal relationships. Do not state that a content factor "
+        "definitely caused campaign performance. Combine overlapping themes, avoid repetition, and "
+        "do not force a predefined theme when the content does not support it. Adapt every heading "
+        "to the actual campaign content and explain how the identified element made the content more "
+        "relatable, persuasive, informative, memorable, or action-oriented. If content evidence is "
+        "limited, use cautious language and distinct evidence-backed observations; never fabricate "
+        "a theme merely to satisfy the item count. Do not mention job titles, input data, or the "
+        "analysis process in the output.\n"
+        "2. key_takeaways: return exactly 6 objects, each with a short heading and a body of no "
+        "more than one sentence. Use the supplied job titles, campaign_performance, and "
+        "format_performance to identify the strongest content and performance takeaways. Use only "
+        "metrics present in CAMPAIGN_DATA, describe associations without claiming unsupported "
+        "causation, and keep every point concise, campaign-specific, and non-repetitive.\n"
+        "3. what_you_did_best: return exactly 5 distinct one-line points, each no more than 30 "
+        "words. Start each point with a concise strength label followed by a colon, then describe "
+        "what the campaign executed well. Use the supplied job titles, campaign_performance, and "
+        "format_performance as evidence. Keep each point positive and specific, use only metrics "
+        "present in CAMPAIGN_DATA, and do not claim that a content choice caused a result unless "
+        "CAMPAIGN_DATA explicitly establishes that relationship.\n"
         f"4. {recommendation_instruction}\n\n"
+        "Currency rule for key_takeaways and what_you_did_best: reporting_currency is the "
+        "authoritative currency code used for the campaign's total budget. Whenever mentioning "
+        "budget, spend, Cost Per Reach, Cost Per Engagement, or any other monetary value, prefix "
+        "the value with that exact reporting_currency code. Never substitute a currency symbol, "
+        "use a different currency code, or convert the value.\n\n"
         "Match the editorial quality of a senior campaign analyst: campaign-specific, practical, "
         "non-repetitive, and easy to scan. Avoid generic praise and avoid predictions not supported "
-        "by the provided data. Do not number headings or points; the report renderer adds numbering.\n\n"
+        "by the provided data. Respect the evidence boundary stated for each section. Do not invent "
+        "reach, impressions, engagement, CPE, CPR, conversions, sales, benchmarks, audience "
+        "demographics, audience reactions, or creator performance. Do not number headings or points "
+        "or add Markdown formatting; the report renderer handles presentation.\n\n"
         "CAMPAIGN_DATA:\n"
         + json.dumps(context, ensure_ascii=False, indent=2, default=str)
     )
 
 
 def _campaign_context(report_data: dict[str, Any]) -> dict[str, Any]:
+    overview = report_data.get("Campaign Overview", {})
     job_titles: list[str] = []
     format_performance: list[dict[str, Any]] = []
     for platform, formats in report_data.get("Format-wise Performance", {}).items():
@@ -224,7 +266,8 @@ def _campaign_context(report_data: dict[str, Any]) -> dict[str, Any]:
                 }
             )
     return {
-        "campaign_overview": report_data.get("Campaign Overview", {}),
+        "reporting_currency": overview.get("Currency"),
+        "campaign_overview": overview,
         "campaign_performance": report_data.get("Campaign Performance", {}),
         "format_performance": format_performance,
         "job_titles": job_titles,

@@ -365,6 +365,62 @@ class MetricsTest(unittest.TestCase):
             250,
         )
 
+    def test_refunds_reduce_budget_before_spend_reconciliation(self) -> None:
+        campaign = self.source.data["campaigns"][0]
+        campaign["localCurrencyBudget"] = 6000
+        campaign["currencyConversionRate"] = 2
+        self.source.data["campaign_payments_history"] = [
+            {
+                "payment_mode": "refund",
+                "campaignReferenceNumber": "BBAG08",
+                "usdAmount": -1000,
+            },
+            {
+                "payment_mode": "refund",
+                "campaignId": campaign["_id"],
+                "usdAmount": -200,
+            },
+            {
+                "payment_mode": "payment",
+                "campaignId": campaign["_id"],
+                "usdAmount": -999,
+            },
+            {
+                "payment_mode": "refund",
+                "campaignReferenceNumber": "OTHER",
+                "usdAmount": -500,
+            },
+        ]
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+
+        self.assertAlmostEqual(data["Campaign Overview"]["Total Budget"], 5400)
+        self.assertAlmostEqual(data["Campaign Performance"]["Amount Spent"], 5400)
+        self.assertEqual(data["Source Checks"]["refundRecordCount"], 2)
+        self.assertAlmostEqual(data["Source Checks"]["refundUsdAmount"], 1200)
+        self.assertAlmostEqual(data["Source Checks"]["refundLocalAmount"], 600)
+        self.assertAlmostEqual(
+            data["Source Checks"]["calculatedSpendBeforeReconciliation"], 2500
+        )
+        self.assertAlmostEqual(data["Source Checks"]["adjustedCampaignBudget"], 5400)
+
+    def test_tiktok_livestream_does_not_read_or_apply_refunds(self) -> None:
+        campaign = self.source.data["campaigns"][0]
+        campaign["budget"] = 1000
+        for promotion in self.source.data["promotions"]:
+            promotion["promoPlatform"] = "TikTok"
+            promotion["promoFormat"] = "Livestream"
+        self.source.get_campaign_refunds = lambda *_: (_ for _ in ()).throw(
+            AssertionError("Livestream must not query refunds")
+        )
+
+        data = build_report_data(self.source, "BBAG08", self.config)
+
+        self.assertEqual(data["Campaign Overview"]["Campaign Type"], "TikTok Livestream")
+        self.assertEqual(data["Campaign Overview"]["Total Budget"], 1000)
+        self.assertEqual(data["Source Checks"]["refundRecordCount"], 0)
+        self.assertEqual(data["Source Checks"]["refundLocalAmount"], 0)
+
     def test_calculated_spend_above_budget_is_not_reduced(self) -> None:
         campaign = self.source.data["campaigns"][0]
         campaign["localCurrencyBudget"] = 4000

@@ -29,6 +29,7 @@ class FakeCollection:
 
     def find(self, query):
         self.find_calls += 1
+        self.last_find_query = query
         return list(self.find_result)
 
     def aggregate(self, pipeline):
@@ -49,6 +50,7 @@ class DataSourceOptimizationTest(unittest.TestCase):
         source.promo_sets_col = FakeCollection(find_one_result=None)
         source.promotional_stats_col = FakeCollection()
         source.followers_col = FakeCollection()
+        source.campaign_payments_history_col = FakeCollection()
         source._campaign_cache = {}
         source._promotions_cache = {}
         source._livestream_promo_set_cache = {}
@@ -70,7 +72,7 @@ class DataSourceOptimizationTest(unittest.TestCase):
         self.assertEqual(source.promo_sets_col.find_one_calls, 1)
         self.assertEqual(source.promotions_col.find_calls, 1)
 
-    def test_complete_standard_flow_uses_five_database_round_trips(self) -> None:
+    def test_complete_standard_flow_uses_six_database_round_trips(self) -> None:
         fixture = json.loads(
             (ROOT / "data" / "sample_campaign_fixture.json").read_text(encoding="utf-8")
         )
@@ -92,6 +94,23 @@ class DataSourceOptimizationTest(unittest.TestCase):
         self.assertEqual(source.promotions_col.find_calls, 1)
         self.assertEqual(source.promotional_stats_col.aggregate_calls, 1)
         self.assertEqual(source.followers_col.aggregate_calls, 1)
+        self.assertEqual(source.campaign_payments_history_col.find_calls, 1)
+
+    def test_refund_query_matches_campaign_id_or_reference_number(self) -> None:
+        source = self._mongo_source()
+        source.campaign_payments_history_col.find_result = [
+            {"payment_mode": "refund", "usdAmount": -100}
+        ]
+
+        rows = source.get_campaign_refunds("campaign-1", "REF-1")
+
+        query = source.campaign_payments_history_col.last_find_query
+        self.assertEqual(rows[0]["usdAmount"], -100)
+        self.assertEqual(query["payment_mode"], "refund")
+        self.assertIn(
+            {"campaignId": {"$in": ["campaign-1"]}}, query["$or"]
+        )
+        self.assertIn({"campaignReferenceNumber": "REF-1"}, query["$or"])
 
     def test_stats_and_follower_queries_deduplicate_inputs(self) -> None:
         source = self._mongo_source()

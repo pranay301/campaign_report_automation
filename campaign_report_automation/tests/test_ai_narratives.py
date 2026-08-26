@@ -122,6 +122,54 @@ class AiNarrativesTest(unittest.TestCase):
         self.assertEqual(request.get_header("X-goog-api-key"), "test-key")
         self.assertIn('"responseMimeType": "application/json"', request_payload)
         self.assertIn(self.report_data["Format-wise Performance"]["Instagram"]["Reels"]["Job Titles"][0], request_payload)
+        self.assertIn(
+            "Select only the six strongest, most relevant drivers genuinely supported",
+            request_payload,
+        )
+        self.assertIn(
+            "Do not use campaign metrics as evidence for this section",
+            request_payload,
+        )
+        self.assertIn(
+            "do not invent results, audience reactions, demographics",
+            request_payload,
+        )
+        self.assertIn(
+            "Do not state that a content factor definitely caused campaign performance",
+            request_payload,
+        )
+        self.assertIn(
+            "Do not mention job titles, input data, or the analysis process",
+            request_payload,
+        )
+        self.assertIn(
+            "Use the supplied job titles, campaign_performance, and format_performance",
+            request_payload,
+        )
+        self.assertIn(
+            "Start each point with a concise strength label followed by a colon",
+            request_payload,
+        )
+        self.assertIn(
+            "Content Hooks, Storytelling, Product Demonstration, Engagement / CTA",
+            request_payload,
+        )
+        self.assertIn(
+            "based completely and exclusively on signals visible in the supplied job titles",
+            request_payload,
+        )
+        self.assertIn(
+            "reporting_currency is the authoritative currency code",
+            request_payload,
+        )
+        self.assertIn(
+            "Never substitute a currency symbol, use a different currency code, or convert",
+            request_payload,
+        )
+        self.assertIn(
+            f'\\"reporting_currency\\": \\"{self.report_data["Campaign Overview"]["Currency"]}\\"',
+            request_payload,
+        )
         self.assertEqual(result["what_you_did_best"], generated["what_you_did_best"])
 
 

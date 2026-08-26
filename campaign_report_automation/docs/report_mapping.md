@@ -8,7 +8,7 @@ Reference inspected: `/Users/pratyushsinha/Documents/notebook/(BBAG08)-TOTO Mid-
 |---|---|---|
 | Campaign title | Static label | `Campaign Report` |
 | Summary callout | Campaign performance + configured benchmarks | Always includes total reach; the second highlighted KPI is the best-performing of CPR, CPE, average ERR, and average ERF relative to the favorable edge of its benchmark range |
-| Campaign Overview | `campaigns`, eligible `promotions` | Goal from `campaigns.goal.type`; platforms/formats from eligible promotions; total budget from `campaigns.localCurrencyBudget` for non-livestream campaigns; unique influencers from distinct `influencerId`; content count from eligible promotions |
+| Campaign Overview | `campaigns`, `campaign_payments_history`, eligible `promotions` | Goal from `campaigns.goal.type`; platforms/formats from eligible promotions; non-livestream total budget is `campaigns.localCurrencyBudget` less matched USD refunds converted with `currencyConversionRate`; unique influencers from distinct `influencerId`; content count from eligible promotions |
 | Performance Metrics tiles | Latest `promotional_stats`, eligible `promotions` | Total reach = sum latest `views`; total engagement = sum latest `engagement`; ERR/ERF = average of supplied post-level rates; CPR = spend / reach; CPE = spend / engagement |
 | Platform Performance Breakdown | Eligible promotions grouped by `promoPlatform` + `promoFormat` | Same calculations as campaign metrics, grouped by platform and format |
 | Why campaign performed well | Promotion `jobTitle`/content descriptions | Deterministic keyword rules in `campaign_report/narratives.py`; no LLM calls |
@@ -28,7 +28,9 @@ Spend uses the notebook formula:
 
 `spend = earnings / (1 - campaignAtisfyFee) / currencyConversionRate`
 
-For non-livestream campaigns, calculated promotion spend below the applicable budget is reconciled by distributing the difference equally across eligible promotions. The target is `campaigns.localCurrencyBudget` for standard/cross-post/sub-post campaigns and the organic budget for boosted campaigns. Spend above the target is not reduced.
+For non-livestream campaigns, records in `campaign_payments_history` with `payment_mode: "refund"` are matched by either `campaignReferenceNumber` or `campaignId`. Negative `usdAmount` values are summed by magnitude and converted to local currency using `refund_local = refund_usd / currencyConversionRate`. The converted refund is subtracted from `campaigns.localCurrencyBudget` before reconciliation.
+
+Calculated promotion spend below the adjusted applicable budget is reconciled by distributing the difference equally across eligible promotions. The target is the adjusted total budget for standard/cross-post/sub-post campaigns and the adjusted organic budget for boosted campaigns. Spend above the target is not reduced. TikTok Livestream reports do not query or apply campaign refunds.
 
 ## Elements Not Automated
 

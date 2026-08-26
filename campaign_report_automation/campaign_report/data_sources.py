@@ -302,6 +302,12 @@ class DataSource(ABC):
     def get_latest_followers(self, influencer_platform_pairs: list[tuple[Any, str]]) -> dict[tuple[Any, str], int]:
         raise NotImplementedError
 
+    @abstractmethod
+    def get_campaign_refunds(
+        self, campaign_object_id: Any, campaign_reference_number: str
+    ) -> list[dict[str, Any]]:
+        raise NotImplementedError
+
 
 class FixtureDataSource(DataSource):
     def __init__(self, fixture_path: str | Path):
@@ -343,6 +349,20 @@ class FixtureDataSource(DataSource):
             for row in self.data.get("influencer_followers", [])
         ]
         return resolve_requested_followers(stored_rows, influencer_platform_pairs)
+
+    def get_campaign_refunds(
+        self, campaign_object_id: Any, campaign_reference_number: str
+    ) -> list[dict[str, Any]]:
+        return [
+            payment
+            for payment in self.data.get("campaign_payments_history", [])
+            if payment.get("payment_mode") == "refund"
+            and (
+                str(payment.get("campaignId")) == str(campaign_object_id)
+                or str(payment.get("campaignReferenceNumber"))
+                == str(campaign_reference_number)
+            )
+        ]
 
 
 class MergedDataSource(DataSource):
@@ -426,6 +446,13 @@ class MergedDataSource(DataSource):
             combined.update(self.base_source.get_latest_followers(database_pairs))
         return combined
 
+    def get_campaign_refunds(
+        self, campaign_object_id: Any, campaign_reference_number: str
+    ) -> list[dict[str, Any]]:
+        return self.base_source.get_campaign_refunds(
+            campaign_object_id, campaign_reference_number
+        )
+
     def is_tiktok_livestream_campaign(self, campaign_object_id: Any) -> bool:
         detector = getattr(self.base_source, "is_tiktok_livestream_campaign", None)
         return bool(detector(campaign_object_id)) if callable(detector) else False
@@ -449,6 +476,7 @@ class MongoDataSource(DataSource):
         self.promo_sets_col = self.db["promo_sets"]
         self.promotional_stats_col = self.db["promotional_stats"]
         self.followers_col = self.db["influencer_followers"]
+        self.campaign_payments_history_col = self.db["campaign_payments_history"]
         # A data-source instance is scoped to one report run. Cache immutable query
         # results so report-type detection and metric construction do not repeat
         # identical database reads.
@@ -614,3 +642,26 @@ class MongoDataSource(DataSource):
             for row in self.followers_col.aggregate(pipeline)
         ]
         return resolve_requested_followers(stored_rows, influencer_platform_pairs)
+
+    def get_campaign_refunds(
+        self, campaign_object_id: Any, campaign_reference_number: str
+    ) -> list[dict[str, Any]]:
+        campaign_matches: list[dict[str, Any]] = [
+            {
+                "campaignId": {
+                    "$in": _influencer_id_query_values(campaign_object_id)
+                }
+            }
+        ]
+        if campaign_reference_number:
+            campaign_matches.append(
+                {"campaignReferenceNumber": campaign_reference_number}
+            )
+        return list(
+            self.campaign_payments_history_col.find(
+                {
+                    "payment_mode": "refund",
+                    "$or": campaign_matches,
+                }
+            )
+        )

@@ -57,10 +57,26 @@ def build_report_data(
     currency = str(campaign.get("currencyCode") or "SGD").upper()
     campaign_type = classify_campaign_type(campaign, promotions)
     is_livestream_campaign = campaign_type == "TikTok Livestream"
-    campaign_budget = to_float(
+    original_campaign_budget = to_float(
         campaign.get("budget") if is_livestream_campaign else campaign.get("localCurrencyBudget"),
         0.0,
     )
+    refund_rows = (
+        []
+        if is_livestream_campaign
+        else data_source.get_campaign_refunds(
+            campaign_object_id, str(campaign.get("referenceNumber") or campaign_id)
+        )
+    )
+    refund_usd_amount = sum(
+        abs(amount)
+        for row in refund_rows
+        if (amount := to_float(row.get("usdAmount"))) < 0
+    )
+    refund_local_amount = (
+        refund_usd_amount / conversion_rate if not is_livestream_campaign else 0.0
+    )
+    campaign_budget = original_campaign_budget - refund_local_amount
     is_boosting_opted = campaign_type == "Organic Campaign"
     boosting_budget = (
         to_float((campaign.get("boostingDetails") or {}).get("localCurrencyBudget"), 0.0)
@@ -440,6 +456,11 @@ def build_report_data(
             "rawTotalReach": total_views,
             "rawTotalEngagement": total_engagement,
             "promotionTypes": sorted(promotion_types),
+            "refundRecordCount": len(refund_rows),
+            "refundUsdAmount": refund_usd_amount,
+            "refundLocalAmount": refund_local_amount,
+            "originalCampaignBudget": original_campaign_budget,
+            "adjustedCampaignBudget": campaign_budget,
             "calculatedSpendBeforeReconciliation": calculated_spend,
             "spendReconciliationTarget": reconciliation_target,
             "spendReconciliationDifference": total_spend - reconciliation_target,
