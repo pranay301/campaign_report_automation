@@ -6,6 +6,9 @@ from pathlib import Path
 from typing import Any
 
 
+DEFAULT_REPORTS_DIR = Path(r"D:\campaign\_report\_automation\reports")
+
+
 @dataclass(frozen=True)
 class ReportConfig:
     promotion_statuses: tuple[str, ...]

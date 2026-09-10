@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from campaign_report.config import load_config
+from campaign_report.config import DEFAULT_REPORTS_DIR, load_config
 from campaign_report.data_sources import (
     FixtureDataSource,
     MergedDataSource,
@@ -26,7 +26,6 @@ from campaign_report.validation import ValidationError
 from generate_livestream_report import LivestreamExcelSource, find_tiktok_livestream_excel
 
 
-DEFAULT_REPORTS_DIR = Path(__file__).resolve().parents[1] / "reports"
 OUT_OF_PLATFORM_TEMPLATE = (
     Path(__file__).resolve().parent / "templates" / "out_of_platform_promotions_template.xlsx"
 )

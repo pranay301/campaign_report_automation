@@ -10,7 +10,7 @@ from typing import Any
 
 import openpyxl
 
-from campaign_report.config import load_config
+from campaign_report.config import DEFAULT_REPORTS_DIR, load_config
 from campaign_report.data_sources import find_tiktok_livestream_csv, normalize_google_sheet_rows
 from campaign_report.environment import load_dotenv
 from campaign_report.formatting import slugify
@@ -208,8 +208,8 @@ if __name__ == "__main__":
     config = load_config(ROOT / "config" / "report_config.json")
     report_data = build_report_data(data_source, "LIVE-01", config)
 
-    output_dir = ROOT.parent / "reports"
-    output_dir.mkdir(exist_ok=True)
+    output_dir = DEFAULT_REPORTS_DIR
+    output_dir.mkdir(parents=True, exist_ok=True)
     
     # Check for custom output path from command line
     if len(sys.argv) > 1:

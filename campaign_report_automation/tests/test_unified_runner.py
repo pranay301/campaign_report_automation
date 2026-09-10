@@ -51,8 +51,8 @@ class UnifiedRunnerTest(unittest.TestCase):
             "(BBAG08)_(organic_campaign)_toto_mid_year_sale_2026_2026-08-20_15-42-08.docx",
         )
 
-    def test_default_reports_directory_is_workspace_reports_folder(self) -> None:
-        self.assertEqual(DEFAULT_REPORTS_DIR, ROOT.parent / "reports")
+    def test_default_reports_directory_is_requested_destination(self) -> None:
+        self.assertEqual(DEFAULT_REPORTS_DIR, Path(r"D:\campaign\_report\_automation\reports"))
 
     def test_detects_boosted_single_campaign(self) -> None:
         self.campaign["isBoostingOpted"] = True

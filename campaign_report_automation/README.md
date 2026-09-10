@@ -45,18 +45,19 @@ Gemini explicitly.
 ```bash
 python generate_report.py \
   --campaign-id BBAG08 \
-  --fixture-data data/sample_campaign_fixture.json \
-  --output-dir reports/
+  --fixture-data data/sample_campaign_fixture.json
 ```
 
 ## Example With MongoDB
 
 ```bash
-python generate_report.py --campaign-id BBAG08 --output-dir reports/
+python generate_report.py --campaign-id BBAG08
 ```
 
 If `--output-dir` is omitted, reports are saved in
-`D:\Power BI_Python\campaign_report_automation\reports`. The filename format is:
+`D:\campaign\_report\_automation\reports` for all campaign types, including the
+standalone livestream generator. Use `--output-dir` to override this destination
+for a specific run. The filename format is:
 
 ```text
 (<CAMPAIGN-REFERENCE>)_(<campaign-type>)_<campaigns.name>_<generated-date>_<generated-time>.docx
