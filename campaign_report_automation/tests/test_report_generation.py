@@ -16,6 +16,7 @@ from campaign_report.metrics import build_report_data
 from campaign_report.report_docx import (
     add_metric_definitions,
     add_metric_legend,
+    add_recommendations,
     add_summary,
     generate_docx,
 )
@@ -37,9 +38,25 @@ class ReportGenerationTest(unittest.TestCase):
         )
         definition_paragraphs = doc.paragraphs[1:]
         for paragraph in definition_paragraphs:
-            for run in paragraph.runs:
+            runs = [run for run in paragraph.runs if run.text.strip()]
+            self.assertEqual(len(runs), 3)
+            self.assertTrue(runs[1].bold)
+            self.assertFalse(runs[2].bold)
+            for run in runs:
                 self.assertEqual(run.font.name, "Poppins")
                 self.assertEqual(run.font.size.pt, 10)
+
+    def test_what_you_did_best_uses_bold_labels_and_regular_explanations(self) -> None:
+        doc = Document()
+        add_recommendations(doc, {
+            "what_worked": ["Clear Product Story: Explained the product benefits."],
+            "table": [],
+        })
+        bullet = next(paragraph for paragraph in doc.paragraphs if "Clear Product Story" in paragraph.text)
+        runs = [run for run in bullet.runs if run.text.strip()]
+        self.assertEqual(len(runs), 3)
+        self.assertTrue(runs[1].bold)
+        self.assertFalse(runs[2].bold)
 
     def test_non_livestream_influencer_metrics_omit_interaction_counts(self) -> None:
         doc = Document()
@@ -138,53 +155,98 @@ class ReportGenerationTest(unittest.TestCase):
     def test_excel_livestream_rates_budget_and_template_shape(self) -> None:
         from generate_livestream_report import LivestreamExcelSource
 
-        xlsx = ROOT / "templates" / "tiktok_livestream_campaign_data_source_format - tiktok_livestream_campaign_data.xlsx"
+        xlsx = ROOT / "templates" / "tiktok_livestream_campaign_data_source_format.xlsx"
         config = load_config(ROOT / "config" / "report_config.json")
-        data = build_report_data(LivestreamExcelSource(xlsx), "LIVE-01", config)
+        data = build_report_data(
+            LivestreamExcelSource(xlsx, campaign_reference="NXYP99"), "NXYP99", config
+        )
         performance = data["Campaign Performance"]
 
-        self.assertEqual(performance["Amount Spent"], 5000)
+        self.assertEqual(performance["Amount Spent"], 2000)
         self.assertGreater(performance["Engagement Rate By Reach"], 5)
-        self.assertLess(performance["Engagement Rate By Reach"], 20)
-        self.assertEqual(performance["Total Live Impressions"], 974000)
+        self.assertGreater(performance["Engagement Rate By Reach"], 20)
+        self.assertEqual(performance["Total Live Impressions"], 108010)
 
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "livestream_template_report.docx"
             generate_docx(data, config, out)
             doc = Document(out)
-            self.assertEqual(len(doc.tables), 5)
-            self.assertEqual(len(doc.tables[2].rows), 11)
-            self.assertEqual(len(doc.tables[3].rows), 11)
-            self.assert_table_centered_between_margins(doc, doc.tables[2])
+            self.assertEqual(len(doc.tables), 6)
+            platform_cells = [cell for row in doc.tables[2].rows for cell in row.cells]
+            self.assertEqual([cell.paragraphs[0].runs[-1].text for cell in platform_cells], [
+                "Amount Spent", "Engagement Rate By Reach", "Avg. Livestream Duration",
+                "Engagement Rate By Followers", "Total Reach", "Total Livestream",
+            ])
+            for cell in platform_cells:
+                self.assertEqual(cell._tc.tcPr.find(qn("w:shd")).get(qn("w:fill")), "DDD5ED")
+                runs = [run for run in cell.paragraphs[0].runs if run.text.strip()]
+                self.assertEqual([run.font.size.pt for run in runs], [16, 9])
+                self.assertEqual([run.bold for run in runs], [True, False])
+                self.assertTrue(all(run.font.name == "Poppins" for run in runs))
+                self.assertTrue(all(str(run.font.color.rgb) == "000000" for run in runs))
+            from campaign_report.report_docx import add_campaign_kpis
+            standard = Document()
+            add_campaign_kpis(standard, performance, data["Campaign Overview"]["Currency"])
+            for actual_row, expected_row in zip(doc.tables[1].rows, standard.tables[0].rows):
+                for actual_cell, expected_cell in zip(actual_row.cells, expected_row.cells):
+                    self.assertEqual(actual_cell._tc.tcPr.find(qn("w:shd")).get(qn("w:fill")),
+                                     expected_cell._tc.tcPr.find(qn("w:shd")).get(qn("w:fill")))
+                    actual_runs = [run for run in actual_cell.paragraphs[0].runs if run.text.strip()]
+                    expected_runs = [run for run in expected_cell.paragraphs[0].runs if run.text.strip()]
+                    self.assertEqual(len(actual_runs), 2)
+                    for actual, expected in zip(actual_runs, expected_runs):
+                        self.assertEqual((actual.font.name, actual.font.size, actual.bold, str(actual.font.color.rgb)),
+                                         (expected.font.name, expected.font.size, expected.bold, str(expected.font.color.rgb)))
+            self.assertEqual(len(doc.tables[3].rows), 4)
+            self.assertEqual(len(doc.tables[4].rows), 4)
             self.assert_table_centered_between_margins(doc, doc.tables[3])
+            self.assert_table_centered_between_margins(doc, doc.tables[4])
             self.assertIn("What You Did Best:", "\n".join(p.text for p in doc.paragraphs))
-            self.assertEqual(sum(bool(doc.paragraphs[index].text.strip()) for index in range(69, 75)), 5)
-            self.assertFalse(any(doc.paragraphs[index].text.strip() for index in range(24, 30)))
-            summary_nodes = doc.paragraphs[1]._p.xpath(".//w:t")
-            summary_text = "".join(node.text or "" for node in summary_nodes[1:6])
-            self.assertEqual(
-                summary_text,
-                "The TikTok Livestream campaign delivered impressive results, achieving a "
-                f"Total Reach of {compact_number(performance['Total Reach'])} "
-                "and an outstanding "
-                f"Total GMV Sale {data['Campaign Overview']['Currency']} "
-                f"{performance['Total GMV']:,.0f}"
-                "— a clear indicator of strong audience engagement and connection.",
-            )
-            for node in summary_nodes[1:6]:
-                run_properties = node.getparent().find(qn("w:rPr"))
-                self.assertEqual(run_properties.find(qn("w:rFonts")).get(qn("w:ascii")), "Poppins")
-                self.assertEqual(run_properties.find(qn("w:sz")).get(qn("w:val")), "24")
-            textbox_paragraph = summary_nodes[1].getparent().getparent()
-            number_id = (
-                textbox_paragraph.find(qn("w:pPr"))
-                .find(qn("w:numPr"))
-                .find(qn("w:numId"))
-            )
-            self.assertEqual(
-                number_id.get(qn("w:val")),
-                "1",
-            )
+            self.assertEqual(sum(bool(doc.paragraphs[index].text.strip()) for index in range(70, 76)), 5)
+            for index in range(70, 75):
+                runs = [run for run in doc.paragraphs[index].runs if run.text.strip()]
+                self.assertEqual(len(runs), 3)
+                self.assertTrue(runs[1].bold)
+                self.assertFalse(runs[2].bold)
+            self.assertIn("Given the campaign", doc.paragraphs[77].text)
+            self.assertIn("projected to achieve", doc.paragraphs[78].text)
+            self.assertTrue(doc.paragraphs[79].text.startswith("•"))
+            self.assertTrue(doc.paragraphs[80].text.startswith("•"))
+            self.assertTrue(doc.paragraphs[81].text.startswith("In short:"))
+            for index in range(83, 88):
+                runs = [run for run in doc.paragraphs[index].runs if run.text.strip()]
+                self.assertEqual(len(runs), 3)
+                self.assertTrue(runs[1].bold)
+                self.assertFalse(runs[2].bold)
+            self.assertFalse(any(doc.paragraphs[index].text.strip() for index in range(26, 31)))
+            self.assertTrue(doc.paragraphs[13].text.startswith("Why "))
+            for index in range(13, 26):
+                runs = [run for run in doc.paragraphs[index].runs if run.text.strip()]
+                self.assertTrue(all(run.font.name == "Poppins" for run in runs))
+                self.assertTrue(all(run.font.size.pt == 11 for run in runs))
+                self.assertTrue(all(str(run.font.color.rgb) == ("175CFF" if index == 13 else "000000") for run in runs))
+            self.assertTrue(all(run.bold for run in doc.paragraphs[13].runs))
+            self.assertTrue(all(run.bold for index in range(14, 26, 2) for run in doc.paragraphs[index].runs))
+            self.assertTrue(all(run.bold is False for index in range(15, 26, 2) for run in doc.paragraphs[index].runs))
+            from campaign_report.report_docx import add_summary
+            summary = doc.tables[0]
+            summary_text = summary.cell(0, 0).text
+            self.assertIn(f"Total Reach of {compact_number(performance['Total Reach'])}", summary_text)
+            self.assertIn(f"{performance['Total GMV']:,.0f}", summary_text)
+            reference = Document()
+            add_summary(reference, [summary_text])
+            expected = reference.tables[0]
+            self.assertEqual(summary._tbl.tblPr.find(qn("w:tblW")).attrib,
+                             expected._tbl.tblPr.find(qn("w:tblW")).attrib)
+            for tag in ("w:shd", "w:tcMar"):
+                actual = summary.cell(0, 0)._tc.tcPr.find(qn(tag))
+                wanted = expected.cell(0, 0)._tc.tcPr.find(qn(tag))
+                self.assertEqual([(node.tag, dict(node.attrib)) for node in actual.iter()],
+                                 [(node.tag, dict(node.attrib)) for node in wanted.iter()])
+            for run in summary.cell(0, 0).paragraphs[0].runs:
+                self.assertEqual(run.font.name, "Poppins")
+                self.assertEqual(run.font.size.pt, 11)
+                self.assertEqual(str(run.font.color.rgb), "FFFFFF")
 
     def test_docx_generation(self) -> None:
         config = load_config(ROOT / "config" / "report_config.json")

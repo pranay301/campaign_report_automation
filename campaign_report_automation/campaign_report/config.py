@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 
-DEFAULT_REPORTS_DIR = Path(r"D:\campaign\_report\_automation\reports")
+DEFAULT_REPORTS_DIR = Path(r"D:\campaign_report_automation\reports")
 
 
 @dataclass(frozen=True)

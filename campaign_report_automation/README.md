@@ -55,7 +55,7 @@ python generate_report.py --campaign-id BBAG08
 ```
 
 If `--output-dir` is omitted, reports are saved in
-`D:\campaign\_report\_automation\reports` for all campaign types, including the
+`D:\campaign_report_automation\reports` for all campaign types, including the
 standalone livestream generator. Use `--output-dir` to override this destination
 for a specific run. The filename format is:
 
@@ -65,6 +65,18 @@ for a specific run. The filename format is:
 
 For example: `(BBAG08)_(standard)_toto_mid_year_sale_2026_2026-08-20_15-42-08.docx`. PDF exports use
 the same filename stem.
+
+The standalone livestream script accepts a campaign reference matching the input
+sheet (defaults to `LIVE-01` for the bundled sample):
+
+```bash
+python generate_livestream_report.py --campaign-id YOUR_REFERENCE
+```
+
+It reads `templates/tiktok_livestream_campaign_data_source_format.xlsx` and uses standalone
+campaign metadata. Use `generate_report.py` to load the campaign name and other
+metadata from MongoDB. An optional positional DOCX path overrides the standalone
+output destination.
 
 ## Unified Interactive Runner
 
@@ -155,7 +167,7 @@ campaign_report_automation/templates/
 
 - `templet_for_Campaing_report.docx` — standard, organic, and cross/sub report template
 - `tiktok_livestream_campaign _templete.docx` — TikTok livestream report template
-- `tiktok_livestream_campaign_data_source_format - tiktok_livestream_campaign_data.xlsx` — TikTok livestream input workbook
+- `tiktok_livestream_campaign_data_source_format.xlsx` — TikTok livestream input workbook
 - `tiktok_livestream_campaign_data.csv` — TikTok livestream CSV fallback data
 - `out_of_platform_promotions_template.xlsx` — out-of-platform promotion input workbook
 
@@ -261,3 +273,13 @@ python -m unittest discover -s tests
 - MongoDB collection names match the notebook: `campaigns`, `promotions`, `promotional_stats`, and `influencer_followers`.
 - Narrative and recommendation text is deterministic and rule-based, not AI-generated.
 - Next-campaign projections are configurable planning assumptions, not guaranteed forecasts.
+
+### Maintained livestream workbook
+
+Both runners default to
+`D:\campaign_report_automation\campaign_report_automation\templates\tiktok_livestream_campaign_data_source_format.xlsx`.
+Update and save this same workbook for each campaign. In `data`, use the campaign
+reference for that run and fill `job_title` with the actual content description
+for each promotion. Update `campaign_budget` for the new campaign. The standalone
+runner stops if this workbook is missing instead of using an older CSV.
+The unified runner still supports an explicit `--livestream-sheet` override.

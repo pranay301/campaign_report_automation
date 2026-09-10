@@ -205,8 +205,16 @@ def add_heading(doc: Document, text: str, size: int = 14) -> None:
 def add_summary(doc: Document, lines: list[str]) -> None:
     add_heading(doc, "Summary:", 14)
     table = doc.add_table(rows=1, cols=1)
+    fill_summary_table(table, lines)
+
+
+def fill_summary_table(table: Any, lines: list[str]) -> None:
+    """Apply the shared summary callout style for every campaign type."""
     set_table_width(table, Inches(6.2))
     cell = table.cell(0, 0)
+    for tag in ("w:shd", "w:tcMar"):
+        for existing in list(cell._tc.get_or_add_tcPr().findall(qn(tag))):
+            cell._tc.tcPr.remove(existing)
     set_cell_background(cell, BLUE)
     set_cell_margins(cell, top=220, bottom=220, left=260, right=260)
     clear_cell(cell)
@@ -410,17 +418,22 @@ def add_kpi_grid(
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         color = BLACK if force_black or (text_black_last and idx == 5) else WHITE
-        value_run = p.add_run(value)
-        value_run.bold = True
-        value_run.font.name = "Poppins"
-        value_run.font.size = Pt(16)
-        value_run.font.color.rgb = RGBColor.from_string(color)
-        p.add_run("\n")
-        label_run = p.add_run(label)
-        label_run.font.name = "Poppins"
-        label_run.font.size = Pt(9)
-        label_run.font.color.rgb = RGBColor.from_string(color)
+        write_kpi_text(p, value, label, color)
     doc.add_paragraph()
+
+
+def write_kpi_text(paragraph: Any, value: str, label: str, color: str) -> None:
+    """Use identical metric and label typography across campaign types."""
+    paragraph.clear()
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for text, size, bold in ((value, 16, True), (label, 9, False)):
+        if paragraph.runs:
+            paragraph.add_run("\n")
+        run = paragraph.add_run(text)
+        run.font.name = "Poppins"
+        run.font.size = Pt(size)
+        run.bold = bold
+        run.font.color.rgb = RGBColor.from_string(color)
 
 
 def add_why_section(doc: Document, campaign_name: str, insights: list[tuple[str, str]]) -> None:
@@ -696,7 +709,8 @@ def add_recommendations(doc: Document, recommendations: dict[str, Any]) -> None:
     run.font.name = "Poppins"
     run.font.size = Pt(11)
     for item in recommendations["what_worked"]:
-        add_bullet(doc, item)
+        p = doc.add_paragraph()
+        set_labeled_bullet(p, item)
     p = doc.add_paragraph()
     p.paragraph_format.space_before = Pt(14)
     p.add_run("To build on this success and improve repeatability, here are strategic recommendations for the next campaign:")
@@ -740,31 +754,46 @@ def add_next_steps(doc: Document, next_steps: dict[str, str]) -> None:
 
 def add_metric_definitions(doc: Document, definitions: list[tuple[str, str]]) -> None:
     add_heading(doc, "Reference & Metrics Definitions", 14)
-    for idx, (term, definition) in enumerate(definitions, start=1):
+    for term, definition in definitions:
         p = doc.add_paragraph()
-        p.paragraph_format.left_indent = Inches(0.25)
-        number_run = p.add_run(f"{idx}.   ")
-        number_run.font.name = "Poppins"
-        number_run.font.size = Pt(10)
-        term_run = p.add_run(term)
-        term_run.bold = True
-        term_run.font.name = "Poppins"
-        term_run.font.size = Pt(10)
-        body = doc.add_paragraph()
-        body.paragraph_format.left_indent = Inches(0.55)
-        body_run = body.add_run(definition)
-        body_run.bold = True
-        body_run.font.name = "Poppins"
-        body_run.font.size = Pt(10)
+        set_labeled_bullet(p, f"{term}: {definition}", size=10)
+
+
+def set_labeled_bullet(paragraph: Any, text: str, *, size: int = 11) -> None:
+    """Write a bullet with a bold label and regular explanation."""
+    paragraph.clear()
+    paragraph.paragraph_format.left_indent = Inches(0.3)
+    heading, separator, explanation = str(text).partition(":")
+    bullet_run = paragraph.add_run("•  ")
+    bullet_run.font.name = "Poppins"
+    bullet_run.font.size = Pt(size)
+    heading_run = paragraph.add_run(heading.strip() + (":" if separator else ""))
+    heading_run.bold = True
+    heading_run.font.name = "Poppins"
+    heading_run.font.size = Pt(size)
+    if explanation.strip():
+        explanation_run = paragraph.add_run(" " + explanation.strip())
+        explanation_run.bold = False
+        explanation_run.font.name = "Poppins"
+        explanation_run.font.size = Pt(size)
 
 
 def add_bullet(doc: Document, text: str) -> None:
     p = doc.add_paragraph()
-    p.paragraph_format.left_indent = Inches(0.3)
-    bullet_run = p.add_run("•  ")
+    set_plain_bullet(p, text)
+
+
+def set_plain_bullet(paragraph: Any, text: str, *, size: int = 11) -> None:
+    """Write a regular-weight bullet in an existing paragraph."""
+    paragraph.clear()
+    paragraph.paragraph_format.left_indent = Inches(0.3)
+    bullet_run = paragraph.add_run("•  ")
     bullet_run.font.name = "Poppins"
-    bullet_run.font.size = Pt(11)
-    p.add_run(text)
+    bullet_run.font.size = Pt(size)
+    text_run = paragraph.add_run(text)
+    text_run.bold = False
+    text_run.font.name = "Poppins"
+    text_run.font.size = Pt(size)
 
 
 def set_cell_text(cell: Any, text: str, bold: bool = False, color: str = BLACK, size: int = 10, align: Any = WD_ALIGN_PARAGRAPH.LEFT) -> None:

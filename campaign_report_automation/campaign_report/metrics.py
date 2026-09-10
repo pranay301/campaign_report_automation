@@ -342,6 +342,12 @@ def build_report_data(
     }
 
     livestream_demographics = []
+    if is_livestream_campaign:
+        durations = [promo.get("livestream_duration_hours") for promo in promotions]
+        overview["Average Livestream Duration"] = (
+            sum(to_float(value) for value in durations) / len(durations)
+            if durations and all(value not in (None, "") for value in durations) else None
+        )
     influencer_performance = []
     total_live_impressions = 0
     total_gmv = 0.0

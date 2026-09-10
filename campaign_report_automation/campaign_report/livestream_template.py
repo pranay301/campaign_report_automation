@@ -8,6 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from docx import Document
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from docx.shared import Pt, RGBColor
 
 from .config import ReportConfig
 from .docx_layout import center_table_on_page
@@ -27,8 +28,18 @@ def generate_livestream_template_docx(
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     doc = Document(Path(template_path))
-    if len(doc.paragraphs) < 87 or len(doc.tables) != 5:
-        raise ValueError("TikTok livestream template structure is not the expected 87-paragraph/5-table layout")
+    paragraphs = list(doc.paragraphs)
+    tables = list(doc.tables)
+    if len(tables) == 6 and len(paragraphs) >= 88 and "Campaign Overview" in paragraphs[2].text:
+        summary_table = tables.pop(0)
+        # This template has a separate overview heading; the remaining slots
+        # retain the original layout's order.
+        paragraphs.pop(2)
+    elif len(tables) == 5 and len(paragraphs) >= 87:
+        summary_table = doc.add_table(rows=1, cols=1)
+        paragraphs[1]._p.addnext(summary_table._tbl)
+    else:
+        raise ValueError("TikTok livestream template must contain the expected summary and five data tables")
 
     overview = report_data["Campaign Overview"]
     performance = report_data["Campaign Performance"]
@@ -38,7 +49,12 @@ def generate_livestream_template_docx(
     total_gmv = performance.get("Total GMV", 0)
     narratives = narratives or build_narratives(report_data, config)
 
-    _fill_summary(doc.paragraphs[1], overview, performance)
+    from .report_docx import fill_summary_table
+
+    _replace_paragraph(paragraphs[1], "Summary:")
+    for run in paragraphs[1].runs:
+        _set_text_node_font(run._r.find(qn("w:t")), "Poppins", 14)
+    fill_summary_table(summary_table, [_summary_text(overview, performance)])
     overview_values = [
         ("Goal", overview.get("Goal") or "N/A"),
         ("Platform", overview.get("Platform") or "N/A"),
@@ -47,11 +63,11 @@ def generate_livestream_template_docx(
         ("Unique Influencers Activated", overview.get("Unique Influencers Activated", 0)),
         ("Pieces of Content Submitted", overview.get("Pieces of Content Submitted", 0)),
     ]
-    for paragraph, (label, value) in zip(doc.paragraphs[2:8], overview_values):
+    for paragraph, (label, value) in zip(paragraphs[2:8], overview_values):
         _replace_labeled_paragraph(paragraph, label, str(value))
 
     _fill_kpi_table(
-        doc.tables[0],
+        tables[0],
         [
             (money(performance["Cost Per Reach (CPR)"], currency, 3), "Cost per Reach (CPR)"),
             (money(performance["Cost Per Engagement (CPE)"], currency, 3), "Cost per Engagement (CPE)"),
@@ -60,14 +76,15 @@ def generate_livestream_template_docx(
             (compact_number(performance["Total Reach"]), "Total Reach"),
             (money_compact(performance["Amount Spent"], currency), "Amount Spent"),
         ],
+        campaign_metrics=True,
     )
 
     status = _performance_status(performance, total_gmv, config)
-    _replace_paragraph(doc.paragraphs[11], f"TikTok Livestream ({status})")
+    _replace_paragraph(paragraphs[11], f"TikTok Livestream ({status})")
     duration = overview.get("Average Livestream Duration")
     duration_text = f"{to_float(duration):g} hr" if duration not in (None, "", 0) else "N/A"
     _fill_kpi_table(
-        doc.tables[1],
+        tables[1],
         [
             (money_compact(performance["Amount Spent"], currency), "Amount Spent"),
             (percent(performance["Engagement Rate By Reach"]), "Engagement Rate By Reach"),
@@ -76,37 +93,38 @@ def generate_livestream_template_docx(
             (compact_number(performance["Total Reach"]), "Total Reach"),
             (str(overview["Pieces of Content Submitted"]), "Total Livestream"),
         ],
+        platform_breakdown=True,
     )
 
     insights = narratives["why_performed_well"]
-    _replace_two_lines(
-        doc.paragraphs[12],
-        f"Why {overview['Name']} Performed Well:",
-        f"1. {insights[0][0]}",
-    )
-    _replace_paragraph(doc.paragraphs[13], insights[0][1])
-    for idx, (heading, body) in enumerate(insights[1:], start=1):
-        _replace_paragraph(doc.paragraphs[12 + idx * 2], f"{idx + 1}. {heading}")
-        _replace_paragraph(doc.paragraphs[13 + idx * 2], body)
-    for paragraph in doc.paragraphs[12 + len(insights) * 2 : 30]:
+    _replace_paragraph(paragraphs[12], f"Why {overview['Name']} Performed Well:")
+    _style_why_paragraph(paragraphs[12], bold=True, color="175CFF")
+    for idx, (heading, body) in enumerate(insights, start=1):
+        heading_paragraph = paragraphs[11 + idx * 2]
+        body_paragraph = paragraphs[12 + idx * 2]
+        _replace_paragraph(heading_paragraph, f"{idx}. {heading}")
+        _style_why_paragraph(heading_paragraph, bold=True)
+        _replace_paragraph(body_paragraph, body)
+        _style_why_paragraph(body_paragraph, bold=False)
+    for paragraph in paragraphs[13 + len(insights) * 2 : 31]:
         _replace_paragraph(paragraph, "")
 
-    _fill_creator_table(doc.tables[2], creators)
-    _fill_demographics_table(doc.tables[3], demographics, currency)
+    _fill_creator_table(tables[2], creators)
+    _fill_demographics_table(tables[3], demographics, currency)
     center_table_on_page(
-        doc.tables[2],
+        tables[2],
         doc.sections[0],
         [1.05, 0.65, 0.69, 0.66, 0.70, 0.52, 0.64, 0.75, 0.80],
     )
     center_table_on_page(
-        doc.tables[3],
+        tables[3],
         doc.sections[0],
         [0.76, 0.59, 0.81, 0.55, 0.59, 0.57, 0.49, 0.76, 0.60, 0.71],
     )
-    _replace_paragraph(doc.paragraphs[32], "Influencers' Performance")
-    _replace_paragraph(doc.paragraphs[33], "TikTok Influencer GMV Sales & Customer Demographics")
+    _replace_paragraph(paragraphs[32], "Influencers' Performance")
+    _replace_paragraph(paragraphs[33], "TikTok Influencer GMV Sales & Customer Demographics")
 
-    _replace_paragraph(doc.paragraphs[35], "Influencers' Performance")
+    _replace_paragraph(paragraphs[35], "Influencers' Performance")
     creator_definitions = [
         ("URL", "Link to social media account"),
         ("Fw", "Followers"),
@@ -118,10 +136,10 @@ def generate_livestream_template_docx(
         ("ERR(%)", "Engagement Rate By Reach"),
         ("ERF(%)", "Engagement Rate By Followers"),
     ]
-    for paragraph, (label, body) in zip(doc.paragraphs[36:45], creator_definitions):
+    for paragraph, (label, body) in zip(paragraphs[36:45], creator_definitions):
         _replace_labeled_paragraph(paragraph, label, body)
 
-    _replace_paragraph(doc.paragraphs[45], "TikTok Influencer GMV Sales & Customer Demographics")
+    _replace_paragraph(paragraphs[45], "TikTok Influencer GMV Sales & Customer Demographics")
 
     demographic_definitions = [
         ("URL", "Link to social media account"),
@@ -135,7 +153,7 @@ def generate_livestream_template_docx(
         ("SKU Or.", "Total SKU orders"),
         ("GMV", f"Total GMV ({currency})"),
     ]
-    for paragraph, (label, body) in zip(doc.paragraphs[46:56], demographic_definitions):
+    for paragraph, (label, body) in zip(paragraphs[46:56], demographic_definitions):
         _replace_labeled_paragraph(paragraph, label, body)
 
     livestream_benchmarks = {
@@ -155,54 +173,46 @@ def generate_livestream_template_docx(
     livestream_benchmark_rows[3][3] = _cost_benchmark_analysis(
         "CPR", performance["Cost Per Reach (CPR)"], config.livestream_benchmark_cpr, currency
     )
-    _fill_benchmark_table(doc.tables[4], livestream_benchmark_rows)
+    _fill_benchmark_table(tables[4], livestream_benchmark_rows)
 
     takeaways = narratives["key_takeaways"]
     for index, (paragraph, (heading, body)) in enumerate(
-        zip(doc.paragraphs[60:66], takeaways), start=1
+        zip(paragraphs[60:66], takeaways), start=1
     ):
         _replace_two_lines(paragraph, f"{index}. {heading}", body)
 
     best_points = narratives["recommendations"]["what_worked"]
-    for paragraph, point in zip(doc.paragraphs[69:74], best_points):
-        _replace_paragraph(paragraph, point)
-    for paragraph in doc.paragraphs[69 + len(best_points) : 75]:
+    from .report_docx import set_labeled_bullet, set_plain_bullet
+    for paragraph, point in zip(paragraphs[69:74], best_points):
+        set_labeled_bullet(paragraph, point)
+    for paragraph in paragraphs[69 + len(best_points) : 75]:
         _replace_paragraph(paragraph, "")
 
-    next_steps = _next_steps(overview, performance, config, currency)
-    for paragraph, text in zip(doc.paragraphs[76:81], next_steps):
-        _replace_paragraph(paragraph, text)
+    next_steps = narratives["next_steps"]
+    _replace_paragraph(paragraphs[76], next_steps["lead"])
+    _replace_paragraph(paragraphs[77], next_steps["allocation"])
+    set_plain_bullet(paragraphs[78], next_steps["projected_reach"])
+    set_plain_bullet(paragraphs[79], next_steps["projected_engagement"])
+    _replace_labeled_paragraph(paragraphs[80], "In short", next_steps["in_short"])
+    _style_labeled_paragraph(paragraphs[80], size=11)
 
-    definitions = [
-        ("Total Reach", "Total views across all livestreams, including repeated views."),
-        ("Cost Per Reach (CPR)", "Total campaign spend divided by total views."),
-        ("Cost Per Engagement (CPE)", "Total campaign spend divided by likes, comments, and shares."),
-        ("Average Influencers' Engagement Rate by Reach (ERR)", "Average creator engagement divided by creator reach."),
-        ("Average Influencers' Engagement Rate by Follower (ERF)", "Average creator engagement divided by creator follower count."),
-    ]
-    for paragraph, (label, body) in zip(doc.paragraphs[82:87], definitions):
-        _replace_labeled_paragraph(paragraph, label, body)
+    definitions = narratives["metric_definitions"]
+    for paragraph, (label, body) in zip(paragraphs[82:87], definitions):
+        set_labeled_bullet(paragraph, f"{label}: {body}", size=10)
 
     doc.save(output_path)
     _restore_preserved_parts(output_path, Path(template_path))
     return output_path
 
 
-def _fill_summary(paragraph: Any, overview: dict[str, Any], performance: dict[str, Any]) -> None:
-    nodes = paragraph._p.xpath(".//w:t")
-    if len(nodes) < 7:
-        raise ValueError("Livestream template summary callout is missing expected text slots")
-    summary_parts = [
-        "The TikTok Livestream campaign delivered impressive results, achieving a ",
-        f"Total Reach of {compact_number(performance['Total Reach'])} ",
-        "and an outstanding ",
-        f"Total GMV Sale {overview['Currency']} {to_float(performance.get('Total GMV', 0)):,.0f}",
-        "— a clear indicator of strong audience engagement and connection.",
-    ]
-    for node, text in zip(nodes[1:6], summary_parts):
-        node.text = text
-        _set_text_node_font(node, "Poppins", 12)
-    _apply_textbox_bullet(nodes[1])
+def _summary_text(overview: dict[str, Any], performance: dict[str, Any]) -> str:
+    return (
+        "The TikTok Livestream campaign delivered impressive results, achieving a "
+        f"Total Reach of {compact_number(performance['Total Reach'])} "
+        "and an outstanding "
+        f"Total GMV Sale {overview['Currency']} {to_float(performance.get('Total GMV', 0)):,.0f}"
+        " - a clear indicator of strong audience engagement and connection."
+    )
 
 
 def _set_text_node_font(text_node: Any, font_name: str, font_size_pt: int) -> None:
@@ -319,9 +329,29 @@ def _next_steps(
     ]
 
 
-def _fill_kpi_table(table: Any, values: list[tuple[str, str]]) -> None:
-    for cell, (value, label) in zip((cell for row in table.rows for cell in row.cells), values):
-        _replace_cell_two_lines(cell, value, label)
+def _fill_kpi_table(
+    table: Any, values: list[tuple[str, str]], *, campaign_metrics: bool = False,
+    platform_breakdown: bool = False,
+) -> None:
+    from .report_docx import (
+        BLUE, MID_BLUE, CYAN, NAVY, GRAY_BLUE, LIGHT_GRAY, BLACK, WHITE, PALE_LAVENDER,
+        set_cell_background, write_kpi_text,
+    )
+
+    fills = (BLUE, MID_BLUE, CYAN, NAVY, GRAY_BLUE, LIGHT_GRAY)
+    for index, (cell, (value, label)) in enumerate(zip(
+        (cell for row in table.rows for cell in row.cells), values
+    )):
+        if campaign_metrics or platform_breakdown:
+            properties = cell._tc.get_or_add_tcPr()
+            for shading in list(properties.findall(qn("w:shd"))):
+                properties.remove(shading)
+            set_cell_background(cell, PALE_LAVENDER if platform_breakdown else fills[index])
+            color = BLACK if platform_breakdown or index == 5 else WHITE
+            write_kpi_text(cell.paragraphs[0], value, label, color)
+            _remove_extra_cell_paragraphs(cell)
+        else:
+            _replace_cell_two_lines(cell, value, label)
 
 
 def _fill_creator_table(table: Any, rows: list[dict[str, Any]]) -> None:
@@ -424,6 +454,24 @@ def _replace_paragraph(paragraph: Any, text: str) -> None:
     run = paragraph.add_run(str(text))
     if rpr is not None:
         run._r.insert(0, deepcopy(rpr))
+
+
+def _style_why_paragraph(paragraph: Any, *, bold: bool, color: str = "000000") -> None:
+    """Match the standard campaign Why-section typography."""
+    for run in paragraph.runs:
+        run.font.name = "Poppins"
+        run.font.size = Pt(11)
+        run.font.color.rgb = RGBColor.from_string(color)
+        run.bold = bold
+
+
+def _style_labeled_paragraph(paragraph: Any, *, size: int) -> None:
+    """Keep a bold label and regular explanation in a template paragraph."""
+    for index, run in enumerate(paragraph.runs):
+        run.font.name = "Poppins"
+        run.font.size = Pt(size)
+        run.font.color.rgb = RGBColor.from_string("000000")
+        run.bold = index == 0
 
 
 def _replace_two_lines(paragraph: Any, first: str, second: str) -> None:

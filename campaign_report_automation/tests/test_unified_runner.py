@@ -52,7 +52,7 @@ class UnifiedRunnerTest(unittest.TestCase):
         )
 
     def test_default_reports_directory_is_requested_destination(self) -> None:
-        self.assertEqual(DEFAULT_REPORTS_DIR, Path(r"D:\campaign\_report\_automation\reports"))
+        self.assertEqual(DEFAULT_REPORTS_DIR, Path(r"D:\campaign_report_automation\reports"))
 
     def test_detects_boosted_single_campaign(self) -> None:
         self.campaign["isBoostingOpted"] = True
@@ -247,11 +247,11 @@ class UnifiedRunnerTest(unittest.TestCase):
         workbook = (
             ROOT
             / "templates"
-            / "tiktok_livestream_campaign_data_source_format - tiktok_livestream_campaign_data.xlsx"
+            / "tiktok_livestream_campaign_data_source_format.xlsx"
         )
         campaign = {
             "_id": "mongo_campaign_id",
-            "referenceNumber": "LIVE-01",
+            "referenceNumber": "NXYP99",
             "name": "Database Livestream Name",
             "budget": 7500,
             "isBoostingOpted": True,
@@ -259,10 +259,10 @@ class UnifiedRunnerTest(unittest.TestCase):
         source = LivestreamExcelSource(
             workbook,
             campaign=campaign,
-            campaign_reference="LIVE-01",
+            campaign_reference="NXYP99",
         )
 
-        loaded = source.get_campaign("LIVE-01")
+        loaded = source.get_campaign("NXYP99")
         promotions = source.get_promotions(loaded["_id"], self.config.promotion_statuses)
 
         self.assertEqual(loaded["_id"], "mongo_campaign_id")

@@ -421,11 +421,11 @@ def key_takeaways(report_data: dict[str, Any], config: ReportConfig, benchmark_c
 def recommendation_section(report_data: dict[str, Any]) -> dict[str, Any]:
     platform, promo_format, _ = best_format_by_reach(report_data)
     what_worked = [
-        f"Prioritized {platform} {promo_format} as the top reach driver." if platform else "Activated content that generated measurable reach and engagement.",
-        "Used creator-led storytelling to translate the campaign message into audience-facing content.",
-        "Maintained consistent campaign communication across submitted content.",
-        "Generated measurable reach and engagement that can guide future creative decisions.",
-        "Captured post-level performance data needed to compare content and cost efficiency.",
+        f"Top Reach Driver: Prioritized {platform} {promo_format} based on observed reach." if platform else "Audience Delivery: Activated content that generated measurable reach and engagement.",
+        "Creator Storytelling: Used creator-led communication to translate the campaign message into audience-facing content.",
+        "Message Consistency: Maintained recognizable campaign communication across submitted content.",
+        "Measurable Response: Generated reach and engagement data that can guide future creative decisions.",
+        "Performance Measurement: Captured post-level results needed to compare content and cost efficiency.",
     ]
     if report_data["Campaign Overview"].get("Campaign Type") == "TikTok Livestream":
         return {"what_worked": what_worked, "table": []}

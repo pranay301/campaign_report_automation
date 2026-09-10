@@ -356,6 +356,7 @@ def normalize_google_sheet_rows(rows: list[dict[str, Any]], campaign_id: Any) ->
             "customer_order_count": _pick_first(row_map, "customer_order_count", "customerOrderCount") or 0,
             "total_gmv": _pick_first(row_map, "total_gmv", "totalGmv") or 0,
             "campaign_budget": _pick_first(row_map, "campaign_budget", "campaignBudget") or 0,
+            "livestream_duration_hours": _pick_first(row_map, "livestream_duration_hours"),
         }
         promotions.append(promo)
 
