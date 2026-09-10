@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+import openpyxl
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -249,9 +250,13 @@ class UnifiedRunnerTest(unittest.TestCase):
             / "templates"
             / "tiktok_livestream_campaign_data_source_format.xlsx"
         )
+        source_workbook = openpyxl.load_workbook(workbook, read_only=True, data_only=True)
+        headers = [cell.value for cell in source_workbook["data"][1]]
+        reference = str(source_workbook["data"].cell(2, headers.index("campaign_reference") + 1).value)
+        source_workbook.close()
         campaign = {
             "_id": "mongo_campaign_id",
-            "referenceNumber": "NXYP99",
+            "referenceNumber": reference,
             "name": "Database Livestream Name",
             "budget": 7500,
             "isBoostingOpted": True,
@@ -259,10 +264,10 @@ class UnifiedRunnerTest(unittest.TestCase):
         source = LivestreamExcelSource(
             workbook,
             campaign=campaign,
-            campaign_reference="NXYP99",
+            campaign_reference=reference,
         )
 
-        loaded = source.get_campaign("NXYP99")
+        loaded = source.get_campaign(reference)
         promotions = source.get_promotions(loaded["_id"], self.config.promotion_statuses)
 
         self.assertEqual(loaded["_id"], "mongo_campaign_id")

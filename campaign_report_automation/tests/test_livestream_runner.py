@@ -75,8 +75,23 @@ class LivestreamRunnerTest(unittest.TestCase):
             "platform": "TikTok", "promoFormat": "Livestream",
             "status": "Payment Success",
         }]
-        with self.assertRaisesRegex(ValueError, "job_title is required.*promo-1"):
+        with self.assertRaisesRegex(ValueError, "At least one job_title description is required"):
             source.get_promotions("db-id", ("Payment Success",))
+
+    def test_one_campaign_level_job_title_does_not_fall_back_to_creator_names(self):
+        source = runner.LivestreamCsvSource.__new__(runner.LivestreamCsvSource)
+        source.campaign_reference = "CUSTOM-1"
+        source.rows = [
+            {"campaign_reference": "CUSTOM-1", "promotionId": "promo-1", "platform": "TikTok",
+             "promoFormat": "Livestream", "status": "Payment Success",
+             "job_title": "Campaign-wide product demonstration", "creator_name": "Creator One"},
+            {"campaign_reference": "CUSTOM-1", "promotionId": "promo-2", "platform": "TikTok",
+             "promoFormat": "Livestream", "status": "Payment Success",
+             "job_title": None, "creator_name": "Creator Two"},
+        ]
+        promotions = source.get_promotions("db-id", ("Payment Success",))
+        self.assertEqual([promotion["jobTitle"] for promotion in promotions],
+                         ["Campaign-wide product demonstration", None])
 
     def test_maintained_workbook_generates_default_filename(self):
         with tempfile.TemporaryDirectory() as directory:

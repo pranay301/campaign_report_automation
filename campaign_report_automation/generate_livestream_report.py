@@ -178,20 +178,29 @@ class LivestreamExcelSource(DataSource):
             and str(row.get("status") or "Payment Success").strip().casefold()
             in eligible_statuses
         ]
-        missing_titles = [
-            str(row.get("promotionId") or row.get("promotion_id") or "unknown")
-            for row in matching_rows if not str(row.get("job_title") or row.get("jobTitle") or "").strip()
+        supplied_titles = [
+            str(row.get("job_title") or row.get("jobTitle") or "").strip()
+            for row in matching_rows
+            if str(row.get("job_title") or row.get("jobTitle") or "").strip()
         ]
-        if missing_titles:
+        if matching_rows and not supplied_titles:
             raise ValueError(
-                "job_title is required for every eligible TikTok livestream promotion so the "
-                "Why Performed Well section can be generated. Missing for: "
-                + ", ".join(missing_titles)
+                "At least one job_title description is required for each TikTok livestream "
+                "campaign so the Why Performed Well section can be generated."
             )
         promotions, _, _ = normalize_google_sheet_rows(self.rows, self.campaign_reference)
+        titles_by_promotion = {
+            str(row.get("promotionId") or row.get("promotion_id") or ""): str(
+                row.get("job_title") or row.get("jobTitle") or ""
+            ).strip()
+            for row in matching_rows
+        }
         for promo in promotions:
             promo["campaignId"] = campaign_object_id
             promo.setdefault("status", "Payment Success")
+            # Never use a creator name as creative evidence. A single populated
+            # job_title may describe the whole livestream campaign.
+            promo["jobTitle"] = titles_by_promotion.get(str(promo.get("_id"))) or None
         return [
             promo
             for promo in promotions

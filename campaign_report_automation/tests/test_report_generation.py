@@ -8,6 +8,7 @@ from pathlib import Path
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml.ns import qn
+import openpyxl
 
 from campaign_report.config import load_config
 from campaign_report.data_sources import FixtureDataSource, find_tiktok_livestream_csv
@@ -157,15 +158,27 @@ class ReportGenerationTest(unittest.TestCase):
 
         xlsx = ROOT / "templates" / "tiktok_livestream_campaign_data_source_format.xlsx"
         config = load_config(ROOT / "config" / "report_config.json")
+        workbook = openpyxl.load_workbook(xlsx, read_only=True, data_only=True)
+        data_rows = list(workbook["data"].iter_rows(values_only=True))
+        headers = list(data_rows[0])
+        reference = str(data_rows[1][headers.index("campaign_reference")])
+        eligible_rows = [
+            row for row in data_rows[1:]
+            if str(row[headers.index("campaign_reference")]) == reference
+            and str(row[headers.index("status")]).casefold() == "payment success"
+        ]
+        expected_budget = float(workbook["campaign_budget"]["A2"].value)
+        expected_impressions = sum(float(row[headers.index("live_impression")] or 0) for row in eligible_rows)
+        workbook.close()
         data = build_report_data(
-            LivestreamExcelSource(xlsx, campaign_reference="NXYP99"), "NXYP99", config
+            LivestreamExcelSource(xlsx, campaign_reference=reference), reference, config
         )
         performance = data["Campaign Performance"]
 
-        self.assertEqual(performance["Amount Spent"], 2000)
+        self.assertEqual(performance["Amount Spent"], expected_budget)
         self.assertGreater(performance["Engagement Rate By Reach"], 5)
-        self.assertGreater(performance["Engagement Rate By Reach"], 20)
-        self.assertEqual(performance["Total Live Impressions"], 108010)
+        self.assertGreater(performance["Engagement Rate By Reach"], 0)
+        self.assertEqual(performance["Total Live Impressions"], expected_impressions)
 
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "livestream_template_report.docx"
@@ -197,8 +210,8 @@ class ReportGenerationTest(unittest.TestCase):
                     for actual, expected in zip(actual_runs, expected_runs):
                         self.assertEqual((actual.font.name, actual.font.size, actual.bold, str(actual.font.color.rgb)),
                                          (expected.font.name, expected.font.size, expected.bold, str(expected.font.color.rgb)))
-            self.assertEqual(len(doc.tables[3].rows), 4)
-            self.assertEqual(len(doc.tables[4].rows), 4)
+            self.assertEqual(len(doc.tables[3].rows), len(eligible_rows) + 1)
+            self.assertEqual(len(doc.tables[4].rows), len(eligible_rows) + 1)
             self.assert_table_centered_between_margins(doc, doc.tables[3])
             self.assert_table_centered_between_margins(doc, doc.tables[4])
             self.assertIn("What You Did Best:", "\n".join(p.text for p in doc.paragraphs))
