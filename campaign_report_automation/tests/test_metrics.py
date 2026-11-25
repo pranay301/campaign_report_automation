@@ -32,8 +32,8 @@ class MetricsTest(unittest.TestCase):
         perf = data["Campaign Performance"]
         self.assertEqual(perf["Total Reach"], 31371)
         self.assertEqual(perf["Total Engagement"], 1635)
-        self.assertAlmostEqual(perf["Engagement Rate By Reach"], 7.93)
-        self.assertAlmostEqual(perf["Engagement Rate By Follower"], 1.18)
+        self.assertAlmostEqual(perf["Engagement Rate By Reach"], 5.21)
+        self.assertAlmostEqual(perf["Engagement Rate By Follower"], 1.23)
         self.assertAlmostEqual(perf["Amount Spent"], 5000)
 
     def test_next_steps_apply_budget_creator_projection_and_period_rules(self) -> None:
@@ -185,6 +185,8 @@ class MetricsTest(unittest.TestCase):
         self.assertEqual(first_row["comments"], 80)
         self.assertEqual(first_row["shares"], 55)
         self.assertEqual(first_row["total_engagement"], 435)
+        self.assertAlmostEqual(first_row["engagementRateByViews"], 4.21)
+        self.assertAlmostEqual(first_row["engagementRateByFollowers"], 3.89)
         self.assertEqual(
             sum(row["views"] for row in rows),
             data["Campaign Performance"]["Total Reach"],
@@ -265,6 +267,10 @@ class MetricsTest(unittest.TestCase):
         self.assertEqual(instagram["Content Posted"], 9)
         self.assertEqual(tiktok["Content Posted"], 1)
         self.assertEqual(tiktok["Total Reach"], 185)
+        self.assertAlmostEqual(instagram["Engagement Rate By Reach"], 5.19)
+        self.assertAlmostEqual(instagram["Engagement Rate By Follower"], 1.28)
+        self.assertAlmostEqual(tiktok["Engagement Rate By Reach"], 8.11)
+        self.assertAlmostEqual(tiktok["Engagement Rate By Follower"], 0.24)
 
     def test_platform_breakdown_uses_proper_case_labels(self) -> None:
         for promotion in self.source.data["promotions"]:
@@ -462,6 +468,22 @@ class MetricsTest(unittest.TestCase):
         self.assertEqual(
             post_types["cross-post"]["Total Reach"] + post_types["sub"]["Total Reach"],
             data["Campaign Performance"]["Total Reach"],
+        )
+        self.assertAlmostEqual(
+            post_types["cross-post"]["Engagement Rate By Reach"],
+            round(
+                post_types["cross-post"]["Total Engagement"]
+                / post_types["cross-post"]["Total Reach"]
+                * 100,
+                2,
+            ),
+        )
+        self.assertAlmostEqual(
+            post_types["sub"]["Engagement Rate By Reach"],
+            round(
+                post_types["sub"]["Total Engagement"] / post_types["sub"]["Total Reach"] * 100,
+                2,
+            ),
         )
 
     def test_cross_post_sub_post_takes_precedence_over_boosting_flag(self) -> None:

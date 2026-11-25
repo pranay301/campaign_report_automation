@@ -613,12 +613,12 @@ def metric_definitions() -> list[tuple[str, str]]:
         ),
         (
             "Average Influencers’ Engagement Rate by Reach (ERR)",
-            "The ratio of total engagement to total reach. Indicates how effectively content "
-            "captures viewers’ attention.",
+            "Total engagement divided by total views, multiplied by 100. "
+            "Indicates how effectively content captures viewers’ attention.",
         ),
         (
             "Average Influencers’ Engagement Rate by Follower (ERF)",
-            "The ratio of total engagement to total influencer follower count at the time of "
-            "reporting. Measures content resonance relative to influencer audience size.",
+            "Total engagement divided by total influencer follower count, multiplied by 100. "
+            "Measures content resonance relative to influencer audience size.",
         ),
     ]

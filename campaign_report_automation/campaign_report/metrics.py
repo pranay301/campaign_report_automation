@@ -5,7 +5,7 @@ from typing import Any
 
 from .config import ReportConfig
 from .data_sources import DataSource
-from .validation import is_missing_numeric, to_float, validate_campaign_inputs
+from .validation import to_float, validate_campaign_inputs
 
 
 def build_report_data(
@@ -174,20 +174,7 @@ def build_report_data(
     total_views = sum(int(to_float(stat.get("views"))) for stat in latest_stats.values())
     total_engagement = sum(int(to_float(stat.get("engagement"))) for stat in latest_stats.values())
     total_impact = sum(round(to_float(stat.get("promotionalImpactScore", 0))) for stat in latest_stats.values())
-    avg_erf = average(
-        [
-            to_float(stat.get("engagementRateByFollowers"))
-            for stat in latest_stats.values()
-            if not is_missing_numeric(stat.get("engagementRateByFollowers"))
-        ]
-    )
-    avg_err = average(
-        [
-            to_float(stat.get("engagementRateByViews"))
-            for stat in latest_stats.values()
-            if not is_missing_numeric(stat.get("engagementRateByViews"))
-        ]
-    )
+    total_followers = 0.0
 
     influencer_rows = []
     grouped_stats: dict[tuple[str, str], dict[str, Any]] = {}
@@ -195,6 +182,10 @@ def build_report_data(
     for promotion_id, stat in latest_stats.items():
         meta = promo_meta[promotion_id]
         key = (meta["platform"], meta["format"])
+        views_count = int(to_float(stat.get("views")))
+        engagement_count = int(to_float(stat.get("engagement")))
+        follower_count = followers.get((meta["influencerId"], meta["platform"]), 0)
+        total_followers += follower_count
         grouped = grouped_stats.setdefault(
             key,
             {
@@ -202,17 +193,13 @@ def build_report_data(
                 "totalImpactScore": 0,
                 "totalViews": 0,
                 "totalEngagement": 0,
-                "err_values": [],
-                "erf_values": [],
+                "totalFollowers": 0,
             },
         )
         grouped["totalImpactScore"] += round(to_float(stat.get("promotionalImpactScore", 0)))
-        grouped["totalViews"] += int(to_float(stat.get("views")))
-        grouped["totalEngagement"] += int(to_float(stat.get("engagement")))
-        if not is_missing_numeric(stat.get("engagementRateByViews")):
-            grouped["err_values"].append(to_float(stat.get("engagementRateByViews")))
-        if not is_missing_numeric(stat.get("engagementRateByFollowers")):
-            grouped["erf_values"].append(to_float(stat.get("engagementRateByFollowers")))
+        grouped["totalViews"] += views_count
+        grouped["totalEngagement"] += engagement_count
+        grouped["totalFollowers"] += follower_count
 
         if meta["postType"] in {"cross-post", "sub"}:
             post_group = grouped_post_type_stats.setdefault(
@@ -221,46 +208,40 @@ def build_report_data(
                     "spent": post_type_spend[meta["postType"]],
                     "totalViews": 0,
                     "totalEngagement": 0,
-                    "err_values": [],
-                    "erf_values": [],
+                    "totalFollowers": 0,
                 },
             )
-            post_group["totalViews"] += int(to_float(stat.get("views")))
-            post_group["totalEngagement"] += int(to_float(stat.get("engagement")))
-            if not is_missing_numeric(stat.get("engagementRateByViews")):
-                post_group["err_values"].append(to_float(stat.get("engagementRateByViews")))
-            if not is_missing_numeric(stat.get("engagementRateByFollowers")):
-                post_group["erf_values"].append(
-                    to_float(stat.get("engagementRateByFollowers"))
-                )
+            post_group["totalViews"] += views_count
+            post_group["totalEngagement"] += engagement_count
+            post_group["totalFollowers"] += follower_count
 
-        follower_count = followers.get((meta["influencerId"], meta["platform"]), 0)
+        err_percentage = rate_percent(engagement_count, views_count)
+        erf_percentage = rate_percent(engagement_count, follower_count)
         influencer_rows.append(
             {
                 "jobUrl": meta["url"],
                 "profile_url": meta["url"],
                 "creator_username": meta["creatorLabel"],
                 "followers": follower_count,
-                "views": int(to_float(stat.get("views"))),
+                "views": views_count,
                 "impactScore": round(to_float(stat.get("promotionalImpactScore", 0))),
-                "engagement": int(to_float(stat.get("engagement"))),
+                "engagement": engagement_count,
                 "likes": int(to_float(stat.get("reactions", stat.get("likes", 0)))),
                 "comments": int(to_float(stat.get("comments", 0))),
                 "shares": int(to_float(stat.get("shares", stat.get("reposts", 0)))),
-                "total_engagement": int(to_float(stat.get("engagement"))),
-                "engagementRateByFollowers": round(to_float(stat.get("engagementRateByFollowers")), 2),
-                "engagementRateByViews": round(to_float(stat.get("engagementRateByViews")), 2),
-                "engagement_rate_by_followers": round(
-                    to_float(stat.get("engagementRateByFollowers")), 2
-                ),
-                "engagement_rate_by_views": round(
-                    to_float(stat.get("engagementRateByViews")), 2
-                ),
+                "total_engagement": engagement_count,
+                "engagementRateByFollowers": erf_percentage,
+                "engagementRateByViews": err_percentage,
+                "engagement_rate_by_followers": erf_percentage,
+                "engagement_rate_by_views": err_percentage,
                 "platform": meta["platform"],
                 "format": meta["format"],
                 "postType": meta["postType"],
             }
         )
+
+    campaign_err = rate_percent(total_engagement, total_views)
+    campaign_erf = rate_percent(total_engagement, total_followers)
 
     format_wise: dict[str, dict[str, Any]] = {}
     for (platform, promo_format), stats in sorted(grouped_stats.items()):
@@ -270,8 +251,10 @@ def build_report_data(
             "Total Reach": stats["totalViews"],
             "Total Impact Score": stats["totalImpactScore"],
             "Total Engagement": stats["totalEngagement"],
-            "Engagement Rate By Reach": round(average(stats["err_values"]), 2),
-            "Engagement Rate By Follower": round(average(stats["erf_values"]), 2),
+            "Engagement Rate By Reach": rate_percent(stats["totalEngagement"], stats["totalViews"]),
+            "Engagement Rate By Follower": rate_percent(
+                stats["totalEngagement"], stats["totalFollowers"]
+            ),
             "Cost Per Reach (CPR)": safe_divide(stats["spent"], stats["totalViews"]),
             "Cost Per Engagement (CPE)": safe_divide(stats["spent"], stats["totalEngagement"]),
             "Job Titles": platform_format_titles[(platform, promo_format)],
@@ -284,8 +267,10 @@ def build_report_data(
             "Content Posted": post_type_counts[post_type],
             "Total Reach": stats["totalViews"],
             "Total Engagement": stats["totalEngagement"],
-            "Engagement Rate By Reach": round(average(stats["err_values"]), 2),
-            "Engagement Rate By Follower": round(average(stats["erf_values"]), 2),
+            "Engagement Rate By Reach": rate_percent(stats["totalEngagement"], stats["totalViews"]),
+            "Engagement Rate By Follower": rate_percent(
+                stats["totalEngagement"], stats["totalFollowers"]
+            ),
             "Cost Per Reach (CPR)": safe_divide(stats["spent"], stats["totalViews"]),
             "Cost Per Engagement (CPE)": safe_divide(stats["spent"], stats["totalEngagement"]),
             "Platforms": join_display(
@@ -388,8 +373,8 @@ def build_report_data(
             
             # Compute rates from raw counts so cached Excel formula decimals cannot
             # be mistaken for already-normalized percentages.
-            engagement_rate_by_followers = safe_divide(total_engagement_count, followers_count) * 100
-            engagement_rate_by_views = safe_divide(total_engagement_count, views_count) * 100
+            engagement_rate_by_followers = rate_percent(total_engagement_count, followers_count)
+            engagement_rate_by_views = rate_percent(total_engagement_count, views_count)
             total_live_impressions += int(live_impressions)
             total_gmv += to_float(promo.get("total_gmv"), 0)
             total_items_sold += int(to_float(promo.get("items_sold"), 0))
@@ -432,13 +417,41 @@ def build_report_data(
                     "live_impressions": live_impressions,
                     "engagement_rate_by_followers": engagement_rate_by_followers,
                     "engagement_rate_by_views": engagement_rate_by_views,
+                    "platform": platform,
+                    "format": display_breakdown_format_name(promo.get("promoFormat")),
                 }
             )
 
-        # Livestream report rates are the average of creator-level ratios.
-        avg_err = average([row["engagement_rate_by_views"] for row in influencer_performance])
-        avg_erf = average([row["engagement_rate_by_followers"] for row in influencer_performance])
+        total_views = sum(int(to_float(row["views"])) for row in influencer_performance)
         total_engagement = sum(int(row["total_engagement"]) for row in influencer_performance)
+        total_followers = sum(to_float(row["followers"]) for row in influencer_performance)
+        campaign_err = rate_percent(total_engagement, total_views)
+        campaign_erf = rate_percent(total_engagement, total_followers)
+        livestream_grouped: dict[tuple[str, str], dict[str, float]] = defaultdict(
+            lambda: {"views": 0.0, "engagement": 0.0, "followers": 0.0}
+        )
+        for row in influencer_performance:
+            grouped = livestream_grouped[(row["platform"], row["format"])]
+            grouped["views"] += to_float(row["views"])
+            grouped["engagement"] += to_float(row["total_engagement"])
+            grouped["followers"] += to_float(row["followers"])
+        for platform, formats in format_wise.items():
+            for promo_format, metrics in formats.items():
+                totals = livestream_grouped.get((platform, promo_format))
+                if totals is None:
+                    continue
+                metrics["Total Reach"] = totals["views"]
+                metrics["Total Engagement"] = totals["engagement"]
+                metrics["Engagement Rate By Reach"] = rate_percent(
+                    totals["engagement"], totals["views"]
+                )
+                metrics["Engagement Rate By Follower"] = rate_percent(
+                    totals["engagement"], totals["followers"]
+                )
+                metrics["Cost Per Reach (CPR)"] = safe_divide(metrics["Budget"], totals["views"])
+                metrics["Cost Per Engagement (CPE)"] = safe_divide(
+                    metrics["Budget"], totals["engagement"]
+                )
 
     return {
         "Campaign Overview": overview,
@@ -446,8 +459,8 @@ def build_report_data(
             "Total Reach": total_views,
             "Total Impact Score": total_impact,
             "Total Engagement": total_engagement,
-            "Engagement Rate By Reach": round(avg_err, 2),
-            "Engagement Rate By Follower": round(avg_erf, 2),
+            "Engagement Rate By Reach": campaign_err,
+            "Engagement Rate By Follower": campaign_erf,
             "Cost Per Reach (CPR)": safe_divide(total_spend, total_views),
             "Cost Per Engagement (CPE)": safe_divide(total_spend, total_engagement),
             "Amount Spent": total_spend,
@@ -484,6 +497,11 @@ def spend_from_earnings(earnings: float, campaign_fee: float, conversion_rate: f
 
 def safe_divide(numerator: float, denominator: float) -> float:
     return numerator / denominator if denominator else 0.0
+
+
+def rate_percent(numerator: float, denominator: float) -> float:
+    """ERR/ERF as (engagement / views or followers) × 100."""
+    return round(safe_divide(numerator, denominator) * 100, 2)
 
 
 def promotion_report_url(promotion: dict[str, Any]) -> str:
