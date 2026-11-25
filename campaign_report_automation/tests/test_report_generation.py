@@ -4,6 +4,7 @@ import csv
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any, cast
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -11,7 +12,7 @@ from docx.oxml.ns import qn
 import openpyxl
 
 from campaign_report.config import load_config
-from campaign_report.data_sources import FixtureDataSource, find_tiktok_livestream_csv
+from campaign_report.data_sources import DataSource, FixtureDataSource, find_tiktok_livestream_csv
 from campaign_report.formatting import compact_number
 from campaign_report.metrics import build_report_data
 from campaign_report.report_docx import (
@@ -168,7 +169,13 @@ class ReportGenerationTest(unittest.TestCase):
             and str(row[headers.index("status")]).casefold() == "payment success"
         ]
         expected_budget = float(workbook["campaign_budget"]["A2"].value)
-        expected_impressions = sum(float(row[headers.index("live_impression")] or 0) for row in eligible_rows)
+        live_impression_index = headers.index("live_impression")
+        expected_impressions = sum(
+            float(str(row[live_impression_index]))
+            if row[live_impression_index] not in (None, "")
+            else 0.0
+            for row in eligible_rows
+        )
         workbook.close()
         data = build_report_data(
             LivestreamExcelSource(xlsx, campaign_reference=reference), reference, config
@@ -183,7 +190,7 @@ class ReportGenerationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "livestream_template_report.docx"
             generate_docx(data, config, out)
-            doc = Document(out)
+            doc = Document(str(out))
             self.assertEqual(len(doc.tables), 6)
             platform_cells = [cell for row in doc.tables[2].rows for cell in row.cells]
             self.assertEqual([cell.paragraphs[0].runs[-1].text for cell in platform_cells], [
@@ -270,7 +277,7 @@ class ReportGenerationTest(unittest.TestCase):
             generate_docx(data, config, out)
             self.assertTrue(out.exists())
             self.assertGreater(out.stat().st_size, 10000)
-            doc = Document(out)
+            doc = Document(str(out))
             influencer_table = next(table for table in doc.tables if len(table.columns) == 6)
             self.assert_table_centered_between_margins(doc, influencer_table)
             first_data_row = influencer_table.rows[1]
@@ -306,12 +313,12 @@ class ReportGenerationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "organic_campaign_report.docx"
             generate_docx(data, config, out)
-            doc = Document(out)
+            doc = Document(str(out))
             paragraphs = "\n".join(paragraph.text for paragraph in doc.paragraphs)
 
             self.assertIn("Organic Campaign Report", paragraphs)
-            self.assertIn("Total Budget: SGD 12K", paragraphs)
-            self.assertIn("Organic Budget: SGD 8.5K", paragraphs)
+            self.assertIn("Total Budget: SGD 15.5K", paragraphs)
+            self.assertIn("Organic Budget: SGD 12K", paragraphs)
             self.assertIn("Boosting Budget: SGD 3.5K", paragraphs)
             self.assertIn(
                 "The Boosting Campaign Performance report will be shared after the boosting activity is complete.",
@@ -330,7 +337,7 @@ class ReportGenerationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "cross_post_sub_post_report.docx"
             generate_docx(data, config, out)
-            doc = Document(out)
+            doc = Document(str(out))
             paragraphs = "\n".join(paragraph.text for paragraph in doc.paragraphs)
 
             self.assertIn("Campaign Report", paragraphs)
@@ -361,12 +368,12 @@ class ReportGenerationTest(unittest.TestCase):
             header_paragraph.text = "Template Header"
             footer_paragraph = template_doc.sections[0].footer.paragraphs[0]
             footer_paragraph.text = "Template Footer"
-            template_doc.save(template_path)
+            template_doc.save(str(template_path))
 
             out = Path(tmp) / "report_with_template.docx"
             generate_docx(data, config, out, template_path)
 
-            output_doc = Document(out)
+            output_doc = Document(str(out))
             self.assertEqual(output_doc.sections[0].header.paragraphs[0].text, "Template Header")
             self.assertEqual(output_doc.sections[0].footer.paragraphs[0].text, "Template Footer")
             self.assertTrue(out.exists())
@@ -378,7 +385,7 @@ class ReportGenerationTest(unittest.TestCase):
         data = build_report_data(source, "BBAG08", config)
         template_path = ROOT / "templates" / "templet_for_Campaing_report.docx"
         self.assertTrue(template_path.exists(), "Expected default template to exist in templates")
-        template_doc = Document(template_path)
+        template_doc = Document(str(template_path))
         expected_header = [p.text for p in template_doc.sections[0].header.paragraphs]
         expected_footer = [p.text for p in template_doc.sections[0].footer.paragraphs]
 
@@ -386,7 +393,7 @@ class ReportGenerationTest(unittest.TestCase):
             out = Path(tmp) / "report_with_auto_template.docx"
             generate_docx(data, config, out)
 
-            output_doc = Document(out)
+            output_doc = Document(str(out))
             self.assertEqual([p.text for p in output_doc.sections[0].header.paragraphs], expected_header)
             self.assertEqual([p.text for p in output_doc.sections[0].footer.paragraphs], expected_footer)
             self.assertTrue(out.exists())
@@ -474,7 +481,7 @@ class ReportGenerationTest(unittest.TestCase):
                 return {("inf_201", "TikTok"): 30000}
 
         config = load_config(ROOT / "config" / "report_config.json")
-        data = build_report_data(LivestreamSource(), "LIVE-02", config)
+        data = build_report_data(cast(DataSource, LivestreamSource()), "LIVE-02", config)
 
         self.assertEqual(data["Campaign Overview"]["Total Budget"], 50000)
         self.assertEqual(data["Campaign Performance"]["Cost Per Reach (CPR)"], 25.0)
@@ -554,12 +561,12 @@ class ReportGenerationTest(unittest.TestCase):
 
         csv_path = find_tiktok_livestream_csv(ROOT) or ROOT / "templates" / "tiktok_livestream_campaign_data.csv"
         config = load_config(ROOT / "config" / "report_config.json")
-        data = build_report_data(CsvLivestreamSource(csv_path), "cmp_live_01", config)
+        data = build_report_data(cast(DataSource, CsvLivestreamSource(csv_path)), "cmp_live_01", config)
 
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "livestream_report.docx"
             generate_docx(data, config, out)
-            doc = Document(out)
+            doc = Document(str(out))
             text = "\n".join(paragraph.text for paragraph in doc.paragraphs)
             self.assertIn("TikTok Influencer GMV Sales & Customer Demographics", text)
             self.assertEqual(data["Campaign Overview"]["Campaign Type"], "TikTok Livestream")

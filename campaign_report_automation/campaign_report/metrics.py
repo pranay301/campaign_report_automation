@@ -83,7 +83,11 @@ def build_report_data(
         if is_boosting_opted
         else 0.0
     )
-    organic_budget = campaign_budget - boosting_budget if is_boosting_opted else 0.0
+    organic_budget = (
+        original_campaign_budget if is_boosting_opted else 0.0
+    )
+    if is_boosting_opted:
+        campaign_budget = original_campaign_budget + boosting_budget
     promotion_types = {
         _normalize_promotion_type(promo.get("type"))
         for promo in promotions

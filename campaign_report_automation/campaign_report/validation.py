@@ -80,14 +80,10 @@ def validate_campaign_inputs(
             raise ValidationError(
                 "Boosted campaign is missing boostingDetails.localCurrencyBudget."
             )
-        total_budget = to_float(campaign.get("localCurrencyBudget"))
+        organic_budget = to_float(campaign.get("localCurrencyBudget"))
         boosting_budget = to_float(boosting_details.get("localCurrencyBudget"))
-        if total_budget < 0 or boosting_budget < 0:
+        if organic_budget < 0 or boosting_budget < 0:
             raise ValidationError("Boosted campaign budgets cannot be negative.")
-        if boosting_budget > total_budget:
-            raise ValidationError(
-                "boostingDetails.localCurrencyBudget cannot exceed the total campaign budget."
-            )
     if not promotions:
         raise ValidationError("No eligible campaign promotions found for the configured statuses.")
 

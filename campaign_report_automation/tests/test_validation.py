@@ -43,14 +43,14 @@ class ValidationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "Invalid date range"):
             build_report_data(source, "BBAG08", self.config, start_date="2026-07-01", end_date="2026-06-01")
 
-    def test_boosting_budget_cannot_exceed_total_budget(self) -> None:
+    def test_negative_boosting_budget_is_rejected(self) -> None:
         source = FixtureDataSource(self.fixture_path)
         campaign = source.data["campaigns"][0]
         campaign["localCurrencyBudget"] = 1000
         campaign["isBoostingOpted"] = True
-        campaign["boostingDetails"] = {"localCurrencyBudget": 1200}
+        campaign["boostingDetails"] = {"localCurrencyBudget": -1200}
 
-        with self.assertRaisesRegex(ValidationError, "cannot exceed"):
+        with self.assertRaisesRegex(ValidationError, "cannot be negative"):
             build_report_data(source, "BBAG08", self.config)
 
     def test_non_livestream_campaign_requires_local_currency_budget(self) -> None:

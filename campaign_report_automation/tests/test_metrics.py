@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 from datetime import date
 from pathlib import Path
 
@@ -334,11 +335,11 @@ class MetricsTest(unittest.TestCase):
         overview = data["Campaign Overview"]
 
         self.assertEqual(overview["Campaign Type"], "Organic Campaign")
-        self.assertEqual(overview["Total Budget"], 12000)
-        self.assertEqual(overview["Organic Budget"], 8500)
+        self.assertEqual(overview["Total Budget"], 15500)
+        self.assertEqual(overview["Organic Budget"], 12000)
         self.assertEqual(overview["Boosting Budget"], 3500)
         self.assertEqual(overview["Currency"], "SGD")
-        self.assertAlmostEqual(data["Campaign Performance"]["Amount Spent"], 8500)
+        self.assertAlmostEqual(data["Campaign Performance"]["Amount Spent"], 12000)
 
     def test_standard_campaign_distributes_unallocated_budget_equally(self) -> None:
         campaign = self.source.data["campaigns"][0]
@@ -410,11 +411,12 @@ class MetricsTest(unittest.TestCase):
         for promotion in self.source.data["promotions"]:
             promotion["promoPlatform"] = "TikTok"
             promotion["promoFormat"] = "Livestream"
-        self.source.get_campaign_refunds = lambda *_: (_ for _ in ()).throw(
-            AssertionError("Livestream must not query refunds")
-        )
-
-        data = build_report_data(self.source, "BBAG08", self.config)
+        with patch.object(
+            self.source,
+            "get_campaign_refunds",
+            side_effect=AssertionError("Livestream must not query refunds"),
+        ):
+            data = build_report_data(self.source, "BBAG08", self.config)
 
         self.assertEqual(data["Campaign Overview"]["Campaign Type"], "TikTok Livestream")
         self.assertEqual(data["Campaign Overview"]["Total Budget"], 1000)
@@ -505,15 +507,12 @@ class MetricsTest(unittest.TestCase):
     def test_ineligible_status_is_excluded_even_if_source_returns_it(self) -> None:
         rejected = self.source.data["promotions"][0]
         rejected["status"] = "Draft"
-        original_get_promotions = self.source.get_promotions
-        self.source.get_promotions = lambda campaign_id, statuses: list(
-            self.source.data["promotions"]
-        )
-
-        try:
+        with patch.object(
+            self.source,
+            "get_promotions",
+            return_value=list(self.source.data["promotions"]),
+        ):
             data = build_report_data(self.source, "BBAG08", self.config)
-        finally:
-            self.source.get_promotions = original_get_promotions
 
         self.assertEqual(data["Campaign Overview"]["Pieces of Content Submitted"], 9)
         self.assertEqual(data["Campaign Performance"]["Total Reach"], 21049)

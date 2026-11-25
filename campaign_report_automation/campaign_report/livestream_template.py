@@ -27,7 +27,7 @@ def generate_livestream_template_docx(
     """Fill the approved TikTok livestream report template in place."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    doc = Document(Path(template_path))
+    doc = Document(str(template_path))
     paragraphs = list(doc.paragraphs)
     tables = list(doc.tables)
     if len(tables) == 6 and len(paragraphs) >= 88 and "Campaign Overview" in paragraphs[2].text:
@@ -200,7 +200,7 @@ def generate_livestream_template_docx(
     for paragraph, (label, body) in zip(paragraphs[82:87], definitions):
         set_labeled_bullet(paragraph, f"{label}: {body}", size=10)
 
-    doc.save(output_path)
+    doc.save(str(output_path))
     _restore_preserved_parts(output_path, Path(template_path))
     return output_path
 
@@ -494,9 +494,13 @@ def _replace_labeled_paragraph(paragraph: Any, label: str, body: str) -> None:
     label_run = paragraph.add_run(f"{label}: ")
     if first_rpr is not None:
         label_run._r.insert(0, deepcopy(first_rpr))
+    label_run.bold = True
+    label_run.font.name = "Poppins"
     body_run = paragraph.add_run(str(body))
     if second_rpr is not None:
         body_run._r.insert(0, deepcopy(second_rpr))
+    body_run.bold = False
+    body_run.font.name = "Poppins"
 
 
 def _clear_paragraph_runs(paragraph: Any) -> None:

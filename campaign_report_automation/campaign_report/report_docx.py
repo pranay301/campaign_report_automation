@@ -76,7 +76,7 @@ def generate_docx(
             narratives=narratives,
         )
 
-    doc = Document(Path(template_path)) if template_path else Document()
+    doc = Document(str(template_path)) if template_path else Document()
     section = doc.sections[0]
     if template_path is None:
         section.page_width = Inches(8.5)
@@ -127,7 +127,7 @@ def generate_docx(
         add_next_steps(doc, narratives["next_steps"])
     add_metric_definitions(doc, narratives["metric_definitions"])
 
-    doc.save(output_path)
+    doc.save(str(output_path))
     return output_path
 
 
@@ -265,6 +265,7 @@ def add_overview(doc: Document, overview: dict[str, Any]) -> None:
         label_run.font.name = "Poppins"
         label_run.font.size = Pt(11)
         value_run = p.add_run(str(value or "N/A"))
+        value_run.bold = False
         value_run.font.name = "Poppins"
         value_run.font.size = Pt(11)
 

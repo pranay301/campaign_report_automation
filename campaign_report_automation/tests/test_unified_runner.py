@@ -36,10 +36,14 @@ class UnifiedRunnerTest(unittest.TestCase):
         for promotion in self.source.data["promotions"]:
             promotion["type"] = "single"
 
-        self.assertEqual(
-            detect_report_type(self.source, self.campaign, self.config),
-            "Standard",
-        )
+        with patch.object(
+            self.source,
+            "get_promotions",
+            return_value=list(self.source.data["promotions"]),
+        ):
+            report_type = detect_report_type(self.source, self.campaign, self.config)
+
+        self.assertEqual(report_type, "Standard")
 
     def test_report_filename_uses_uppercase_reference_type_name_and_timestamp(self) -> None:
         self.assertEqual(
@@ -93,14 +97,14 @@ class UnifiedRunnerTest(unittest.TestCase):
         self.source.data["promotions"][0]["status"] = "Draft"
         self.source.data["promotions"][1]["type"] = "sub"
         self.source.data["promotions"][1]["status"] = "Rejected"
-        self.source.get_promotions = lambda campaign_id, statuses: list(
-            self.source.data["promotions"]
-        )
+        with patch.object(
+            self.source,
+            "get_promotions",
+            return_value=list(self.source.data["promotions"]),
+        ):
+            report_type = detect_report_type(self.source, self.campaign, self.config)
 
-        self.assertEqual(
-            detect_report_type(self.source, self.campaign, self.config),
-            "Standard",
-        )
+        self.assertEqual(report_type, "Standard")
 
     def test_mongo_style_livestream_detector_has_priority(self) -> None:
         class LivestreamDetectedSource:
