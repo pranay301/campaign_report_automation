@@ -89,7 +89,7 @@ def generate_livestream_template_docx(
             (money_compact(performance["Amount Spent"], currency), "Amount Spent"),
             (percent(performance["Engagement Rate By Reach"]), "Engagement Rate By Reach"),
             (duration_text, "Avg. Livestream Duration"),
-            (percent(performance["Engagement Rate By Follower"]), "Engagement Rate By Followers"),
+            (percent(performance["Engagement Rate By Follower"]), "Engagement Rate By Follower"),
             (compact_number(performance["Total Reach"]), "Total Reach"),
             (str(overview["Pieces of Content Submitted"]), "Total Livestream"),
         ],
@@ -134,7 +134,7 @@ def generate_livestream_template_docx(
         ("Shar", "Total Shares"),
         ("Impre", "Total Live Impressions"),
         ("ERR(%)", "Engagement Rate By Reach"),
-        ("ERF(%)", "Engagement Rate By Followers"),
+        ("ERF(%)", "Engagement Rate By Follower"),
     ]
     for paragraph, (label, body) in zip(paragraphs[36:45], creator_definitions):
         _replace_labeled_paragraph(paragraph, label, body)
@@ -163,8 +163,6 @@ def generate_livestream_template_docx(
         "cpr": config.livestream_benchmark_cpr,
     }
     livestream_benchmark_rows = benchmark_rows(performance, currency, config, livestream_benchmarks)
-    livestream_benchmark_rows[0][0] = "Viewers Engagement Rate"
-    livestream_benchmark_rows[1][0] = "Followers Engagement Rate"
     livestream_benchmark_rows[2][1] = money(performance["Cost Per Engagement (CPE)"], currency, 3)
     livestream_benchmark_rows[2][3] = _cost_benchmark_analysis(
         "CPE", performance["Cost Per Engagement (CPE)"], config.livestream_benchmark_cpe, currency

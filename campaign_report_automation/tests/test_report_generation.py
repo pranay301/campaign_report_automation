@@ -195,7 +195,7 @@ class ReportGenerationTest(unittest.TestCase):
             platform_cells = [cell for row in doc.tables[2].rows for cell in row.cells]
             self.assertEqual([cell.paragraphs[0].runs[-1].text for cell in platform_cells], [
                 "Amount Spent", "Engagement Rate By Reach", "Avg. Livestream Duration",
-                "Engagement Rate By Followers", "Total Reach", "Total Livestream",
+                "Engagement Rate By Follower", "Total Reach", "Total Livestream",
             ])
             for cell in platform_cells:
                 self.assertEqual(cell._tc.tcPr.find(qn("w:shd")).get(qn("w:fill")), "DDD5ED")

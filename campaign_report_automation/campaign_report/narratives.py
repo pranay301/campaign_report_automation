@@ -254,13 +254,13 @@ def benchmark_rows(performance: dict[str, Any], currency: str, config: ReportCon
     }
     return [
         [
-            "Avg. Influencers' Viewers Engagement Rate",
+            "Engagement Rate By Reach",
             percent(performance["Engagement Rate By Reach"]),
             f"~{benchmark_cfg['err'][0]:g}-{benchmark_cfg['err'][1]:g}%",
             benchmark_sentence("ERR", performance["Engagement Rate By Reach"], benchmark_cfg["err"], higher_is_better=True),
         ],
         [
-            "Avg. Influencers' Followers Engagement Rate",
+            "Engagement Rate By Follower",
             percent(performance["Engagement Rate By Follower"]),
             f"~{benchmark_cfg['erf'][0]:g}-{benchmark_cfg['erf'][1]:g}%",
             benchmark_sentence("FER", performance["Engagement Rate By Follower"], benchmark_cfg["erf"], higher_is_better=True),

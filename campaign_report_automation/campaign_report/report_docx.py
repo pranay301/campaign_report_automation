@@ -306,8 +306,8 @@ def add_campaign_kpis(doc: Document, performance: dict[str, Any], currency: str)
     cells = [
         (money(performance["Cost Per Reach (CPR)"], currency, 2), "Cost per Reach (CPR)", BLUE),
         (money(performance["Cost Per Engagement (CPE)"], currency, 2), "Cost per Engagement (CPE)", MID_BLUE),
-        (percent(performance["Engagement Rate By Reach"]), "Avg. Influencers' Engagement\nRate By Reach", CYAN),
-        (percent(performance["Engagement Rate By Follower"]), "Avg. Influencers' Engagement\nRate By Follower", NAVY),
+        (percent(performance["Engagement Rate By Reach"]), "Engagement\nRate By Reach", CYAN),
+        (percent(performance["Engagement Rate By Follower"]), "Engagement\nRate By Follower", NAVY),
         (compact_number(performance["Total Reach"]), "Total Reach", GRAY_BLUE),
         (money_compact(performance["Amount Spent"], currency), "Amount Spent", LIGHT_GRAY),
     ]
@@ -337,7 +337,7 @@ def add_platform_breakdown(doc: Document, report_data: dict[str, Any], config: R
             cells = [
                 (money(metrics["Budget"], currency, 0), "Amount Spent", color),
                 (money(metrics["Cost Per Engagement (CPE)"], currency, 2), "Cost per Engagement (CPE)", color),
-                (percent(metrics["Engagement Rate By Reach"]), "Avg. Influencers' Engagement\nRate By Reach", color),
+                (percent(metrics["Engagement Rate By Reach"]), "Engagement\nRate By Reach", color),
                 (money(metrics["Cost Per Reach (CPR)"], currency, 2), "Cost per Reach (CPR)", color),
                 (compact_number(metrics["Total Reach"]), "Total Reach", color),
                 (str(metrics["Content Posted"]), f"{promo_format} Posted", color),
@@ -365,8 +365,8 @@ def add_cross_post_breakdown(doc: Document, report_data: dict[str, Any]) -> None
         run.font.name = "Poppins"
         run.font.size = Pt(11)
         cells = [
-            (percent(metrics["Engagement Rate By Follower"]), "Avg. Influencers' Engagement Rate By Follower"),
-            (percent(metrics["Engagement Rate By Reach"]), "Avg. Influencers' Engagement Rate By Reach"),
+            (percent(metrics["Engagement Rate By Follower"]), "Engagement Rate By Follower"),
+            (percent(metrics["Engagement Rate By Reach"]), "Engagement Rate By Reach"),
             (str(metrics["Content Posted"]), f"{label} Posts"),
             (compact_number(metrics["Total Reach"]), "Total Reach"),
         ]
