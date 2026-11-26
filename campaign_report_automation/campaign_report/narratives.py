@@ -333,7 +333,7 @@ def benchmark_sentence(
             )
         if value < low:
             return (
-                f"At {value_text}, the campaign achieved a CPE below the industry benchmark, still "
+                f"At {value_text}, the campaign achieved a CPE below the industry benchmark, "
                 "demonstrating efficient budget utilization while driving valuable audience interactions."
             )
         return (
@@ -350,7 +350,7 @@ def benchmark_sentence(
         if value < low:
             return (
                 f"At {value_text}, the campaign delivered a cost per reach below the industry "
-                "benchmark, still demonstrating efficient budget utilization and strong value in audience delivery."
+                "benchmark, demonstrating efficient budget utilization and strong value in audience delivery."
             )
         return (
             f"While {value_text} sits above benchmark, the campaign successfully expanded audience "
@@ -599,12 +599,11 @@ def metric_definitions() -> list[tuple[str, str]]:
         (
             "Total Reach",
             "Represents the total number of views across all posts, including repeated views. "
-            "This metric reflects overall content exposure but does not count unique viewers.",
+            "This metric reflects overall content exposure.",
         ),
         (
             "Cost Per Reach (CPR)",
-            "Total campaign spend divided by the number of views. Measures the efficiency "
-            "of budget allocation in driving visibility.",
+            "Total campaign spend divided by total views. Measures how efficiently the budget drives visibility.",
         ),
         (
             "Cost Per Engagement (CPE)",
@@ -612,13 +611,13 @@ def metric_definitions() -> list[tuple[str, str]]:
             "of driving meaningful interactions.",
         ),
         (
-            "Average Influencers’ Engagement Rate by Reach (ERR)",
-            "Total engagement divided by total views, multiplied by 100. "
+            "Engagement Rate by Reach (ERR)",
+            "The ratio of total engagement to total reach. "
             "Indicates how effectively content captures viewers’ attention.",
         ),
         (
-            "Average Influencers’ Engagement Rate by Follower (ERF)",
-            "Total engagement divided by total influencer follower count, multiplied by 100. "
+            "Engagement Rate by Follower (ERF)",
+            "The ratio of total engagement to total influencer follower count at the time of reporting. "
             "Measures content resonance relative to influencer audience size.",
         ),
     ]

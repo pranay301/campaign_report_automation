@@ -36,7 +36,7 @@ class ReportGenerationTest(unittest.TestCase):
         self.assertEqual(
             definitions[0][1],
             "Represents the total number of views across all posts, including repeated views. "
-            "This metric reflects overall content exposure but does not count unique viewers.",
+            "This metric reflects overall content exposure.",
         )
         definition_paragraphs = doc.paragraphs[1:]
         for paragraph in definition_paragraphs:
